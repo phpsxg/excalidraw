@@ -3,7 +3,7 @@ import {
   OpenLabsError,
   type ClientErrorCode,
   type SandboxPreview,
-} from "./_openlabs";
+} from "./_openlabs.js";
 
 let prepareInFlight: Promise<SandboxPreview> | null = null;
 
