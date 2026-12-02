@@ -1,0 +1,88 @@
+# AI Builder L1 — OpenLabs VS Code Embed Task Log
+
+Date: 2026-12-02
+
+## Goal
+
+Extend Excalidraw with a one-click **OpenLabs VS Code** canvas element. The element must be movable and resizable, run a real `code-server` instance inside the learner's existing OpenLabs sandbox, reconnect after a page refresh, and keep the OpenLabs token out of the browser and repository.
+
+## Approved architecture
+
+- Store an ordinary Excalidraw `embeddable` with the stable marker `https://vscode.openlabs.local/`.
+- Render only that marker with the app-level `renderEmbeddable` callback; return `null` for every ordinary embed so Excalidraw's default renderer is preserved.
+- Let the browser call only same-origin `POST /api/sandbox`.
+- Read `OPENLABS_TOKEN` only in the Vercel Function.
+- Reuse one OpenLabs sandbox, install pinned `code-server` 4.146.0 idempotently, bind it to port 8080, and request a fresh preview URL for each mount/retry.
+- Never serialize the expiring preview URL into scene data.
+
+The detailed design and execution plan are in:
+
+- `docs/superpowers/specs/2026-12-02-openlabs-vscode-embed-design.md`
+- `docs/superpowers/plans/2026-12-02-openlabs-vscode-embed.md`
+
+## Security and product constraints
+
+- No token value is stored in source control, browser headers, scene data, UI errors, or logs.
+- API callers cannot supply a command, port, package version, path, machine ID, or credential.
+- Sandbox setup commands are fixed server-side.
+- Preview URLs remain transient component state.
+- YouTube, Figma, Google Drive, and generic embeds retain the existing renderer and allowlist behavior.
+- The deployed whiteboard can consume the learner's single sandbox and daily quota; access to the deployment should therefore be treated as access to the sandbox session.
+
+## Implementation summary
+
+- `api/_openlabs.ts` — typed OpenLabs client, lifecycle polling, fixed idempotent setup, validation, safe errors, and same-instance concurrent request deduplication.
+- `api/sandbox.ts` — POST-only Vercel Web Handler with server-only configuration and stable JSON responses.
+- `packages/element/src/embeddable.ts` — stable marker and exact hostname allowlist entry.
+- `excalidraw-app/components/OpenLabsVSCode/` — loading, ready, failure, retry, abort, and iframe-failure UI.
+- `packages/excalidraw/components/App.tsx` — centered 960×600 ordinary embeddable insertion and selection/history capture.
+- Desktop and mobile toolbars — localized OpenLabs VS Code action and icon.
+- `excalidraw-app/App.tsx` — custom rendering only for the stable marker.
+- `vercel.json` — 60-second function duration for sandbox preparation.
+
+## Test-driven evidence
+
+- API/client: 23 tests cover fixed origin/auth, error mapping, stopped/running sandbox lifecycle, 409 start conflict, bounded timeout, malformed data, fixed commands, deduplication, POST-only behavior, ignored request bodies, and response filtering.
+- Marker/component: 25 tests cover exact allowlisting, ordinary embed regression, same-origin provisioning, retry, iframe failure, and abort on unmount.
+- Toolbar/app integration: 4 tests cover one element per click, distinct repeated elements, centered placement, selection, view-mode gating, custom marker routing, default renderer fallback, and absence of client token headers.
+- Baseline TypeScript check passed before implementation.
+- Focused suites and TypeScript checks passed after each implementation task.
+
+## Deployment state
+
+- Vercel registration: completed by the user.
+- GitHub synchronization: pending final verification.
+- Vercel project import and production deployment: pending final verification and GitHub synchronization.
+- `OPENLABS_TOKEN`: must be configured as a server-side Vercel environment variable by the user; it must never be pasted into chat.
+
+## Final verification evidence
+
+- `yarn fix` — passed after removing two unnecessary string escapes reported by ESLint.
+- `vitest run api/_openlabs.test.ts api/sandbox.test.ts packages/element/tests/embeddable.test.ts excalidraw-app/components/OpenLabsVSCode/OpenLabsVSCodeEmbed.test.tsx packages/excalidraw/tests/openlabsVscode.test.tsx excalidraw-app/App.openlabsVscode.test.tsx` — 6 files and 52 tests passed.
+- `yarn test:typecheck` — passed in 16.62 seconds.
+- `yarn test:update --run` — 165 files passed; 2,997 tests passed, 47 skipped, and 1 existing todo; no snapshot changes were produced.
+- `yarn build` — passed in 27.82 seconds and produced `excalidraw-app/build/index.html`.
+- Secret scan for `plk_` token-shaped values — no matches outside ignored dependencies/build output.
+- `OPENLABS_TOKEN` name scan — occurrences are limited to the server handler, tests, and security/deployment documentation; no credential value is present.
+- Preview persistence scan — preview URLs occur only as synthetic `.test` values in tests and one specification example; production scene code stores only the stable marker.
+- `git diff --check` — passed.
+
+## Manual acceptance checklist
+
+After production deployment and server-side token configuration:
+
+- [ ] Open the production URL and click **OpenLabs VS Code** in the desktop toolbar or **More tools → OpenLabs VS Code** on compact layouts.
+- [ ] Confirm exactly one 960×600 VS Code element appears and can be moved/resized.
+- [ ] In the terminal, create `hello.py` and run it successfully.
+- [ ] Start a long-running process and confirm `Ctrl+C` stops it.
+- [ ] Refresh the whiteboard and confirm the element reconnects with `hello.py` still present.
+- [ ] Confirm ordinary YouTube/Figma/generic embeds still render normally.
+- [ ] Confirm browser DevTools and saved scene data contain no `OPENLABS_TOKEN` or OpenLabs bearer credential.
+
+## Review notes
+
+- Review follow-up added function-instance request deduplication, strict exec response validation, a visible desktop toolbar button, and an undo/redo regression test.
+- Enable deployment access protection before configuring the sandbox token. An unprotected deployment would allow visitors to open the shared sandbox terminal.
+- No changes were made to Excalidraw's serialized element schema.
+- No Supabase, app login, collaboration, or MCP product integration was added.
+- Live sandbox acceptance cannot be truthfully marked complete until the Vercel environment variable is configured and the production flow is exercised.

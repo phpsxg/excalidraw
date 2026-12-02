@@ -481,6 +481,14 @@ export const EmbedIcon = createIcon(
   modifiedTablerIconProps,
 );
 
+export const VSCodeIcon = createIcon(
+  <g strokeWidth="1.5">
+    <path d="M16.5 3.5 8 10l-4-3-2 2 4 3-4 3 2 2 4-3 8.5 6.5 3.5-1.5V5l-3.5-1.5Z" />
+    <path d="m8 10 8.5-6.5v17L8 14v-4Z" />
+  </g>,
+  modifiedTablerIconProps,
+);
+
 export const DuplicateIcon = createIcon(
   <g strokeWidth="1.25">
     <path d="M14.375 6.458H8.958a2.5 2.5 0 0 0-2.5 2.5v5.417a2.5 2.5 0 0 0 2.5 2.5h5.417a2.5 2.5 0 0 0 2.5-2.5V8.958a2.5 2.5 0 0 0-2.5-2.5Z" />

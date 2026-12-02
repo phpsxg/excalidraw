@@ -1,4 +1,29 @@
-import { embeddableURLValidator, getEmbedLink } from "../src/embeddable";
+import {
+  embeddableURLValidator,
+  getEmbedLink,
+  OPENLABS_VSCODE_LINK,
+} from "../src/embeddable";
+
+describe("OpenLabs VS Code embedding", () => {
+  it("accepts only the stable OpenLabs marker through the default allowlist", () => {
+    expect(OPENLABS_VSCODE_LINK).toBe("https://vscode.openlabs.local/");
+    expect(embeddableURLValidator(OPENLABS_VSCODE_LINK, undefined)).toBe(true);
+    expect(
+      embeddableURLValidator("https://evil-vscode.openlabs.local/", undefined),
+    ).toBe(false);
+  });
+
+  it("keeps ordinary embed behavior unchanged", () => {
+    expect(
+      embeddableURLValidator("https://www.youtube.com/watch?v=abc", undefined),
+    ).toBe(true);
+    const ordinaryEmbed = getEmbedLink("https://example.com/");
+    expect(ordinaryEmbed?.type).toBe("generic");
+    if (ordinaryEmbed?.type === "generic") {
+      expect(ordinaryEmbed.link).toBe("https://example.com/");
+    }
+  });
+});
 
 describe("YouTube timestamp parsing", () => {
   it("should parse YouTube URLs with timestamp in seconds", () => {

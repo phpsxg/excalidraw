@@ -146,6 +146,7 @@ import {
   createSrcDoc,
   embeddableURLValidator,
   getEmbedLink,
+  OPENLABS_VSCODE_LINK,
   getInitializedImageElements,
   normalizeSVG,
   updateImageCache as _updateImageCache,
@@ -8449,6 +8450,51 @@ class App extends React.Component<AppProps, AppState> {
     this.insertNewElement(element);
 
     return element;
+  };
+
+  public insertOpenLabsVSCodeElement = () => {
+    if (this.state.viewModeEnabled || this.props.activeTool != null) {
+      return;
+    }
+
+    const center = viewportCoordsToSceneCoords(
+      {
+        clientX: this.state.width / 2 + this.state.offsetLeft,
+        clientY: this.state.height / 2 + this.state.offsetTop,
+      },
+      this.state,
+    );
+    const width = 960;
+    const height = 600;
+    const [x, y] = getGridPoint(
+      center.x - width / 2,
+      center.y - height / 2,
+      this.getEffectiveGridSize(),
+    );
+    const element = newEmbeddableElement({
+      type: "embeddable",
+      x,
+      y,
+      strokeColor: "transparent",
+      backgroundColor: "transparent",
+      fillStyle: this.state.currentItemFillStyle,
+      strokeWidth: this.getCurrentItemStrokeWidth("embeddable"),
+      strokeStyle: this.state.currentItemStrokeStyle,
+      roughness: this.state.currentItemRoughness,
+      roundness: this.getCurrentItemRoundness("embeddable"),
+      opacity: this.state.currentItemOpacity,
+      locked: false,
+      width,
+      height,
+      link: OPENLABS_VSCODE_LINK,
+    });
+
+    this.updateScene({
+      elements: [...this.scene.getElementsIncludingDeleted(), element],
+      appState: { selectedElementIds: { [element.id]: true } },
+      captureUpdate: CaptureUpdateAction.IMMEDIATELY,
+    });
+    this.focusContainer();
   };
 
   private newImagePlaceholder = ({

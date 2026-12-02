@@ -9,6 +9,7 @@ import { t } from "../i18n";
 import { useEditorInterface, useStylesPanelMode } from "./App";
 import { HintViewer } from "./HintViewer";
 import { Island } from "./Island";
+import { IconButton } from "./IconButton";
 import { LockButton } from "./LockButton";
 import { PenModeButton } from "./PenModeButton";
 import Stack from "./Stack";
@@ -24,6 +25,7 @@ import {
   MagicIcon,
   mermaidLogoIcon,
   DotsIcon,
+  VSCodeIcon,
 } from "./icons";
 import {
   ArrowToolButton,
@@ -151,6 +153,16 @@ const ExtraToolsDropdown = ({
         >
           {t("toolBar.embeddable")}
         </DropdownMenu.Item>
+        {!isFullStylesPanel && (
+          <DropdownMenu.Item
+            onSelect={() => app.insertOpenLabsVSCodeElement()}
+            icon={VSCodeIcon}
+            data-testid="toolbar-openlabs-vscode"
+            disabled={isToolButtonDisabled(app, "embeddable")}
+          >
+            {t("toolBar.openlabsVscode")}
+          </DropdownMenu.Item>
+        )}
         <DropdownMenu.Item
           onSelect={() => app.setActiveTool({ type: "autoshape" })}
           icon={drawShapeToolIcon}
@@ -308,6 +320,18 @@ export const Toolbar = ({
         <TextToolButton {...toolProps} />
         <StickyNoteToolButton {...toolProps} />
         <EraserToolButton {...toolProps} />
+
+        {!isCompactStylesPanel && (
+          <IconButton
+            type="button"
+            icon={VSCodeIcon}
+            title={t("toolBar.openlabsVscode")}
+            aria-label={t("toolBar.openlabsVscode")}
+            data-testid="toolbar-openlabs-vscode"
+            disabled={isToolButtonDisabled(app, "embeddable")}
+            onClick={() => app.insertOpenLabsVSCodeElement()}
+          />
+        )}
 
         <div
           className="App-toolbar__divider"

@@ -36,12 +36,15 @@
 ### Task 1: OpenLabs Sandbox Client and Safe Error Model
 
 **Files:**
+
 - Create: `api/_openlabs.ts`
 - Test: `api/_openlabs.test.ts`
 
 **Interfaces:**
+
 - Consumes: `fetch`, `OPENLABS_TOKEN`, OpenLabs endpoints under `https://openlabs.live/api/builder-sandbox/v1`.
 - Produces:
+
   - `type SandboxPreview = { url: string; expiresAt: string }`
   - `type ClientErrorCode = "CONFIGURATION_ERROR" | "UNAUTHORIZED" | "ACCOUNT_NOT_ELIGIBLE" | "DAILY_QUOTA_EXCEEDED" | "SANDBOX_BUSY" | "START_TIMEOUT" | "SETUP_FAILED" | "UPSTREAM_ERROR"`
   - `class OpenLabsError extends Error { code: ClientErrorCode; status: number }`
@@ -92,11 +95,13 @@ Commit message: `feat: add OpenLabs sandbox client`
 ### Task 2: Vercel Sandbox Function
 
 **Files:**
+
 - Create: `api/sandbox.ts`
 - Test: `api/sandbox.test.ts`
 - Modify: `vercel.json`
 
 **Interfaces:**
+
 - Consumes: `createOpenLabsClient({ token })` and `OpenLabsError` from Task 1.
 - Produces: a Vercel Web Handler default export with `fetch(request: Request): Promise<Response>` at `POST /api/sandbox`.
 
@@ -115,8 +120,10 @@ Export:
 
 ```ts
 export default {
-  async fetch(request: Request): Promise<Response>;
-}
+  async fetch(request: Request): Promise<Response> {
+    // implementation
+  },
+};
 ```
 
 Read `process.env.OPENLABS_TOKEN` only inside the handler. Return `Response.json()` bodies containing a stable `code` and safe user-facing `message`; never return upstream bodies, commands, headers, or stack traces.
@@ -145,6 +152,7 @@ Commit message: `feat: add sandbox provisioning endpoint`
 ### Task 3: Persistent Marker and VS Code Renderer
 
 **Files:**
+
 - Modify: `packages/element/src/embeddable.ts`
 - Modify: `packages/element/src/index.ts`
 - Create: `excalidraw-app/components/OpenLabsVSCode/constants.ts`
@@ -154,8 +162,10 @@ Commit message: `feat: add sandbox provisioning endpoint`
 - Test: `packages/element/tests/embeddable.test.ts`
 
 **Interfaces:**
+
 - Consumes: the stable marker and same-origin `POST /api/sandbox`.
 - Produces:
+
   - `OPENLABS_VSCODE_LINK = "https://vscode.openlabs.local/"`
   - `isOpenLabsVSCodeElement(element: NonDeleted<ExcalidrawEmbeddableElement>): boolean`
   - `OpenLabsVSCodeEmbed({ element }: { element: NonDeleted<ExcalidrawEmbeddableElement> }): JSX.Element`
@@ -203,6 +213,7 @@ Commit message: `feat: render persistent OpenLabs VS Code embeds`
 ### Task 4: Toolbar Button and Element Creation
 
 **Files:**
+
 - Modify: `packages/excalidraw/components/Toolbar.tsx`
 - Modify: `packages/excalidraw/components/MobileToolbar.tsx`
 - Modify: `packages/excalidraw/components/icons.tsx`
@@ -211,6 +222,7 @@ Commit message: `feat: render persistent OpenLabs VS Code embeds`
 - Test: `packages/excalidraw/tests/openlabsVscode.test.tsx`
 
 **Interfaces:**
+
 - Consumes: `OPENLABS_VSCODE_LINK`, existing `newEmbeddableElement`, viewport/scene state, and scene insertion paths.
 - Produces: `App.insertOpenLabsVSCodeElement(): void` and toolbar buttons with `data-testid="toolbar-openlabs-vscode"`.
 
@@ -249,10 +261,12 @@ Commit message: `feat: add VS Code toolbar element`
 ### Task 5: App Integration
 
 **Files:**
+
 - Modify: `excalidraw-app/App.tsx`
 - Test: `excalidraw-app/App.openlabsVscode.test.tsx`
 
 **Interfaces:**
+
 - Consumes: `isOpenLabsVSCodeElement`, `OpenLabsVSCodeEmbed`, and Excalidraw's `renderEmbeddable` prop.
 - Produces: an application-level `renderEmbeddable` callback that returns the custom component only for the stable VS Code marker and `null` for every other embeddable.
 
@@ -283,11 +297,13 @@ Commit message: `feat: connect VS Code embed to Excalidraw app`
 ### Task 6: Task Log, Full Verification, and Deployment Readiness
 
 **Files:**
+
 - Create: `docs/ai-builder-l1-task-log.md`
 - Modify: `AGENTS.md`
 - Modify if required by verified build behavior: `vercel.json`
 
 **Interfaces:**
+
 - Consumes: all prior tasks and the approved spec.
 - Produces: submission documentation, recorded project rules, and a branch that passes repository checks.
 

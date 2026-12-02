@@ -1,0 +1,215 @@
+const OPENLABS_API_BASE =
+  "https://openlabs.live/api/builder-sandbox/v1" as const;
+const CODE_SERVER_VERSION = "4.146.0" as const;
+const CODE_SERVER_DIR = `/tmp/code-server-${CODE_SERVER_VERSION}-linux-amd64`;
+const START_POLL_ATTEMPTS = 6;
+const START_POLL_INTERVAL_MS = 1_500;
+
+const INSTALL_COMMAND = [
+  "set -eu",
+  `if [ ! -x '${CODE_SERVER_DIR}/bin/code-server' ]; then`,
+  `  archive='/tmp/code-server-${CODE_SERVER_VERSION}-linux-amd64.tar.gz'`,
+  `  curl -fsSL 'https://github.com/coder/code-server/releases/download/v${CODE_SERVER_VERSION}/code-server-${CODE_SERVER_VERSION}-linux-amd64.tar.gz' -o "$archive"`,
+  '  tar -xzf "$archive" -C /tmp',
+  "fi",
+].join("\n");
+
+const START_COMMAND = [
+  "set -eu",
+  "if ! (command -v ss >/dev/null 2>&1 && ss -ltn | grep -q ':8080 '); then",
+  `  exec '${CODE_SERVER_DIR}/bin/code-server' --bind-addr 0.0.0.0:8080 --auth none ~`,
+  "fi",
+].join("\n");
+
+export type SandboxPreview = {
+  url: string;
+  expiresAt: string;
+};
+
+export type ClientErrorCode =
+  | "CONFIGURATION_ERROR"
+  | "UNAUTHORIZED"
+  | "ACCOUNT_NOT_ELIGIBLE"
+  | "DAILY_QUOTA_EXCEEDED"
+  | "SANDBOX_BUSY"
+  | "START_TIMEOUT"
+  | "SETUP_FAILED"
+  | "UPSTREAM_ERROR";
+
+const ERROR_MESSAGES: Record<ClientErrorCode, string> = {
+  CONFIGURATION_ERROR: "OpenLabs token is not configured",
+  UNAUTHORIZED: "OpenLabs rejected the configured token",
+  ACCOUNT_NOT_ELIGIBLE: "This OpenLabs account cannot use a sandbox",
+  DAILY_QUOTA_EXCEEDED: "The OpenLabs daily sandbox quota is exhausted",
+  SANDBOX_BUSY: "The OpenLabs sandbox is busy",
+  START_TIMEOUT: "The OpenLabs sandbox did not start in time",
+  SETUP_FAILED: "VS Code setup in the OpenLabs sandbox failed",
+  UPSTREAM_ERROR: "OpenLabs request failed",
+};
+
+export class OpenLabsError extends Error {
+  public readonly code: ClientErrorCode;
+  public readonly status: number;
+
+  constructor(code: ClientErrorCode, status: number) {
+    super(ERROR_MESSAGES[code]);
+    this.name = "OpenLabsError";
+    this.code = code;
+    this.status = status;
+  }
+}
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
+
+const mapStatusError = (status: number) => {
+  switch (status) {
+    case 401:
+      return new OpenLabsError("UNAUTHORIZED", 401);
+    case 403:
+      return new OpenLabsError("ACCOUNT_NOT_ELIGIBLE", 403);
+    case 429:
+      return new OpenLabsError("DAILY_QUOTA_EXCEEDED", 429);
+    case 503:
+      return new OpenLabsError("SANDBOX_BUSY", 503);
+    default:
+      return new OpenLabsError("UPSTREAM_ERROR", 502);
+  }
+};
+
+const getSandboxState = (payload: unknown): string | null => {
+  if (!isRecord(payload)) {
+    throw new OpenLabsError("UPSTREAM_ERROR", 502);
+  }
+  const sandbox = payload.sandbox;
+  if (sandbox === null) {
+    return null;
+  }
+  if (isRecord(sandbox) && typeof sandbox.state === "string") {
+    return sandbox.state;
+  }
+  if (typeof payload.state === "string") {
+    return payload.state;
+  }
+  throw new OpenLabsError("UPSTREAM_ERROR", 502);
+};
+
+const assertForegroundExecSucceeded = (payload: unknown) => {
+  if (!isRecord(payload) || payload.exitCode !== 0) {
+    throw new OpenLabsError("SETUP_FAILED", 502);
+  }
+};
+
+const assertBackgroundExecStarted = (payload: unknown) => {
+  if (
+    !isRecord(payload) ||
+    typeof payload.pid !== "number" ||
+    !Number.isFinite(payload.pid) ||
+    payload.pid <= 0
+  ) {
+    throw new OpenLabsError("SETUP_FAILED", 502);
+  }
+};
+
+export const createOpenLabsClient = ({
+  token,
+  fetchImpl = fetch,
+  sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms)),
+}: {
+  token: string;
+  fetchImpl?: typeof fetch;
+  sleep?: (ms: number) => Promise<void>;
+}) => {
+  if (!token.trim()) {
+    throw new OpenLabsError("CONFIGURATION_ERROR", 500);
+  }
+
+  const request = async (
+    path: "/sandbox" | "/sandbox/exec" | "/sandbox/preview",
+    init: RequestInit = {},
+    allowedStatuses: readonly number[] = [],
+  ): Promise<unknown> => {
+    let response: Response;
+    try {
+      response = await fetchImpl(`${OPENLABS_API_BASE}${path}`, {
+        ...init,
+        headers: {
+          authorization: `Bearer ${token}`,
+          "content-type": "application/json",
+        },
+      });
+    } catch {
+      throw new OpenLabsError("UPSTREAM_ERROR", 502);
+    }
+
+    if (!response.ok && !allowedStatuses.includes(response.status)) {
+      throw mapStatusError(response.status);
+    }
+    if (allowedStatuses.includes(response.status)) {
+      return null;
+    }
+    try {
+      return await response.json();
+    } catch {
+      throw new OpenLabsError("UPSTREAM_ERROR", 502);
+    }
+  };
+
+  const execute = (command: string, timeout: number, background = false) =>
+    request("/sandbox/exec", {
+      method: "POST",
+      body: JSON.stringify({
+        command,
+        timeout,
+        ...(background ? { background: true } : {}),
+      }),
+    });
+
+  const prepare = async (): Promise<SandboxPreview> => {
+    let state = getSandboxState(await request("/sandbox", { method: "GET" }));
+
+    if (state !== "started") {
+      await request("/sandbox", { method: "POST" }, [409]);
+      for (let attempt = 0; attempt < START_POLL_ATTEMPTS; attempt++) {
+        await sleep(START_POLL_INTERVAL_MS);
+        state = getSandboxState(await request("/sandbox", { method: "GET" }));
+        if (state === "started") {
+          break;
+        }
+      }
+      if (state !== "started") {
+        throw new OpenLabsError("START_TIMEOUT", 504);
+      }
+    }
+
+    assertForegroundExecSucceeded(await execute(INSTALL_COMMAND, 45));
+    assertBackgroundExecStarted(await execute(START_COMMAND, 10, true));
+
+    const preview = await request("/sandbox/preview", {
+      method: "POST",
+      body: JSON.stringify({ port: 8080 }),
+    });
+    if (
+      !isRecord(preview) ||
+      typeof preview.url !== "string" ||
+      !preview.url.startsWith("https://") ||
+      typeof preview.expiresAt !== "string"
+    ) {
+      throw new OpenLabsError("UPSTREAM_ERROR", 502);
+    }
+    return { url: preview.url, expiresAt: preview.expiresAt };
+  };
+
+  let inFlight: Promise<SandboxPreview> | null = null;
+
+  return {
+    prepareVSCode(): Promise<SandboxPreview> {
+      if (!inFlight) {
+        inFlight = prepare().finally(() => {
+          inFlight = null;
+        });
+      }
+      return inFlight;
+    },
+  };
+};

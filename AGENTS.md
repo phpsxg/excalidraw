@@ -18,3 +18,11 @@ Workflow for changing translations:
    - Uploads land as unapproved suggestions. A string with an approved translation keeps exporting the approved one, so changing an approved translation also needs an approval (Crowdin editor, or the API: add the translation, then `POST /approvals`).
 4. Sync back: `crowdin download -b master` in the same checkout. The output matches the integration's files byte for byte, so its next sync finds nothing to push.
 5. Check `git diff`: the edited files should match your edits exactly (a mismatch means Crowdin still exports another translation). Commit and push to `l10n_master`; CI recomputes `percentages.json`.
+
+# AI Builder L1 — OpenLabs VS Code
+
+- Never expose `OPENLABS_TOKEN` in client code, scene data, logs, fixtures, screenshots, or error payloads. Read it only in the server-side sandbox handler.
+- Persist only the stable OpenLabs VS Code marker. Keep expiring preview URLs in transient component state and request a new one after mount, refresh, or retry.
+- Keep every sandbox command, port, path, and code-server version fixed server-side. Do not accept caller-provided setup input.
+- Return `null` from the custom renderer for non-OpenLabs embeds so the existing renderer, sandbox policy, and allowlist behavior remain unchanged.
+- Run the focused OpenLabs API, component, element, toolbar, and app tests before the repository-wide typecheck, update tests, and build.

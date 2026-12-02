@@ -19,6 +19,8 @@ import type {
   NonDeletedExcalidrawElement,
 } from "./types";
 
+export const OPENLABS_VSCODE_LINK = "https://vscode.openlabs.local/" as const;
+
 type IframeDataWithSandbox = MarkRequired<IframeData, "sandbox">;
 
 const embeddedLinkCache = new Map<string, IframeDataWithSandbox>();
@@ -154,6 +156,7 @@ const ALLOWED_DOMAINS = new Set([
   "reddit.com",
   "forms.microsoft.com",
   "instagram.com",
+  "vscode.openlabs.local",
 ]);
 
 const ALLOW_SAME_ORIGIN = new Set([

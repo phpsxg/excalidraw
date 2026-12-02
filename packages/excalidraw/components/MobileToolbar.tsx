@@ -34,6 +34,7 @@ import {
   mermaidLogoIcon,
   MagicIcon,
   stickyNoteToolIcon,
+  VSCodeIcon,
 } from "./icons";
 
 import "./ToolIcon.scss";
@@ -314,6 +315,14 @@ export const MobileToolbar = ({ app, setAppState }: MobileToolbarProps) => {
             disabled={isToolButtonDisabled(app, "embeddable")}
           >
             {t("toolBar.embeddable")}
+          </DropdownMenu.Item>
+          <DropdownMenu.Item
+            onSelect={() => app.insertOpenLabsVSCodeElement()}
+            icon={VSCodeIcon}
+            data-testid="toolbar-openlabs-vscode"
+            disabled={isToolButtonDisabled(app, "embeddable")}
+          >
+            {t("toolBar.openlabsVscode")}
           </DropdownMenu.Item>
           <DropdownMenu.Item
             onSelect={() => app.setActiveTool({ type: "autoshape" })}

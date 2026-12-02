@@ -1,0 +1,147 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import { OpenLabsError } from "./_openlabs";
+import handler from "./sandbox";
+
+const mocks = vi.hoisted(() => ({
+  prepareVSCode: vi.fn(),
+  createOpenLabsClient: vi.fn(),
+}));
+
+vi.mock("./_openlabs", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("./_openlabs")>();
+  return {
+    ...actual,
+    createOpenLabsClient: mocks.createOpenLabsClient,
+  };
+});
+
+describe("POST /api/sandbox", () => {
+  beforeEach(() => {
+    vi.stubEnv("OPENLABS_TOKEN", "server-only-token");
+    mocks.prepareVSCode.mockReset();
+    mocks.createOpenLabsClient.mockReset();
+    mocks.createOpenLabsClient.mockReturnValue({
+      prepareVSCode: mocks.prepareVSCode,
+    });
+  });
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it("rejects non-POST methods", async () => {
+    const response = await handler.fetch(
+      new Request("https://example.test/api/sandbox", { method: "GET" }),
+    );
+
+    expect(response.status).toBe(405);
+    expect(response.headers.get("allow")).toBe("POST");
+    expect(mocks.createOpenLabsClient).not.toHaveBeenCalled();
+  });
+
+  it("reports missing server configuration without exposing credentials", async () => {
+    vi.stubEnv("OPENLABS_TOKEN", "");
+
+    const response = await handler.fetch(
+      new Request("https://example.test/api/sandbox", { method: "POST" }),
+    );
+
+    expect(response.status).toBe(500);
+    expect(await response.json()).toMatchObject({
+      error: { code: "CONFIGURATION_ERROR" },
+    });
+    expect(mocks.createOpenLabsClient).not.toHaveBeenCalled();
+  });
+
+  it("returns only a validated preview URL and expiry", async () => {
+    mocks.prepareVSCode.mockResolvedValue({
+      url: "https://preview.example.test/session",
+      expiresAt: "2026-12-02T12:00:00.000Z",
+      internal: "must not leak",
+    });
+
+    const response = await handler.fetch(
+      new Request("https://example.test/api/sandbox", {
+        method: "POST",
+        body: JSON.stringify({ command: "rm -rf /", port: 9999 }),
+      }),
+    );
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({
+      url: "https://preview.example.test/session",
+      expiresAt: "2026-12-02T12:00:00.000Z",
+    });
+    expect(mocks.createOpenLabsClient).toHaveBeenCalledWith({
+      token: "server-only-token",
+    });
+  });
+
+  it.each([
+    ["UNAUTHORIZED", 401],
+    ["ACCOUNT_NOT_ELIGIBLE", 403],
+    ["DAILY_QUOTA_EXCEEDED", 429],
+    ["SANDBOX_BUSY", 503],
+    ["START_TIMEOUT", 504],
+    ["SETUP_FAILED", 502],
+    ["UPSTREAM_ERROR", 502],
+  ] as const)("maps %s to a stable %s response", async (code, status) => {
+    mocks.prepareVSCode.mockRejectedValue(new OpenLabsError(code, status));
+
+    const response = await handler.fetch(
+      new Request("https://example.test/api/sandbox", { method: "POST" }),
+    );
+    const body = await response.json();
+
+    expect(response.status).toBe(status);
+    expect(body).toEqual({
+      error: { code, message: expect.any(String) },
+    });
+    expect(JSON.stringify(body)).not.toContain("server-only-token");
+  });
+
+  it("turns malformed successful client data into UPSTREAM_ERROR", async () => {
+    mocks.prepareVSCode.mockResolvedValue({
+      url: "",
+      expiresAt: "2026-12-02T12:00:00.000Z",
+    });
+
+    const response = await handler.fetch(
+      new Request("https://example.test/api/sandbox", { method: "POST" }),
+    );
+
+    expect(response.status).toBe(502);
+    expect(await response.json()).toMatchObject({
+      error: { code: "UPSTREAM_ERROR" },
+    });
+  });
+
+  it("does not derive client options from simultaneous request bodies", async () => {
+    mocks.prepareVSCode.mockResolvedValue({
+      url: "https://preview.example.test/session",
+      expiresAt: "2026-12-02T12:00:00.000Z",
+    });
+
+    await Promise.all([
+      handler.fetch(
+        new Request("https://example.test/api/sandbox", {
+          method: "POST",
+          body: JSON.stringify({ sandboxId: "first", command: "first" }),
+        }),
+      ),
+      handler.fetch(
+        new Request("https://example.test/api/sandbox", {
+          method: "POST",
+          body: JSON.stringify({ sandboxId: "second", command: "second" }),
+        }),
+      ),
+    ]);
+
+    expect(mocks.createOpenLabsClient).toHaveBeenCalledTimes(1);
+    expect(mocks.createOpenLabsClient).toHaveBeenCalledWith({
+      token: "server-only-token",
+    });
+    expect(mocks.prepareVSCode).toHaveBeenCalledTimes(1);
+  });
+});

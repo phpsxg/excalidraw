@@ -150,6 +150,8 @@ import "./index.scss";
 
 import { ExcalidrawPlusPromoBanner } from "./components/ExcalidrawPlusPromoBanner";
 import { AppSidebar } from "./components/AppSidebar";
+import { OpenLabsVSCodeEmbed } from "./components/OpenLabsVSCode/OpenLabsVSCodeEmbed";
+import { isOpenLabsVSCodeElement } from "./components/OpenLabsVSCode/constants";
 
 import type { CollabAPI } from "./collab/Collab";
 
@@ -173,6 +175,13 @@ declare global {
 }
 
 let pwaEvent: BeforeInstallPromptEvent | null = null;
+
+export const renderOpenLabsEmbeddable: NonNullable<
+  ExcalidrawProps["renderEmbeddable"]
+> = (element) =>
+  isOpenLabsVSCodeElement(element) ? (
+    <OpenLabsVSCodeEmbed element={element} />
+  ) : null;
 
 // Adding a listener outside of the component as it may (?) need to be
 // subscribed early to catch the event.
@@ -385,6 +394,9 @@ const ExcalidrawWrapper = () => {
   const [langCode, setLangCode] = useAppLangCode();
 
   const editorInterface = useEditorInterface();
+  const renderEmbeddable = useCallback<
+    NonNullable<ExcalidrawProps["renderEmbeddable"]>
+  >((element, appState) => renderOpenLabsEmbeddable(element, appState), []);
 
   // initial state
   // ---------------------------------------------------------------------------
@@ -963,6 +975,7 @@ const ExcalidrawWrapper = () => {
       })}
     >
       <Excalidraw
+        renderEmbeddable={renderEmbeddable}
         fontProviders={fontProviders}
         viewportStatusFrame={viewportStatusFrame}
         userToFollow={userToFollow}
