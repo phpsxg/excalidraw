@@ -216,7 +216,9 @@ export const createOpenLabsClient = ({
     ) {
       throw new OpenLabsError("UPSTREAM_ERROR", 502);
     }
-    return { url: preview.url, expiresAt: preview.expiresAt };
+    const previewUrl = new URL(preview.url);
+    previewUrl.searchParams.set("folder", WORKSPACE_DIR);
+    return { url: previewUrl.toString(), expiresAt: preview.expiresAt };
   };
 
   let inFlight: Promise<SandboxPreview> | null = null;

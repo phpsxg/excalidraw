@@ -31,7 +31,7 @@ The detailed design and execution plan are in:
 
 ## Implementation summary
 
-- `api/_openlabs.ts` — typed OpenLabs client, lifecycle polling, fixed idempotent setup, validation, safe errors, same-instance concurrent request deduplication, and a writable `/tmp/openlabs-workspace` with a private writable code-server home. Existing servers started in `/home` are migrated on the next provision request.
+- `api/_openlabs.ts` — typed OpenLabs client, lifecycle polling, fixed idempotent setup, validation, safe errors, same-instance concurrent request deduplication, and a writable `/tmp/openlabs-workspace` with a private writable code-server home. Existing servers started in `/home` are migrated on the next provision request, and stale preview `folder=/home` parameters are replaced with the writable workspace path.
 - `api/sandbox.ts` — POST-only Vercel Web Handler with server-only configuration and stable JSON responses.
 - `packages/element/src/embeddable.ts` — stable marker and exact hostname allowlist entry.
 - `excalidraw-app/components/OpenLabsVSCode/` — loading, ready, failure, retry, abort, and iframe-failure UI.

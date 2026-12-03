@@ -50,6 +50,23 @@ describe("createOpenLabsClient", () => {
     });
   });
 
+  it("overrides a stale code-server folder with the writable workspace", async () => {
+    const responses = startedResponses();
+    responses[3] = jsonResponse({
+      url: "https://preview.example.test/session?folder=%2Fhome&token=preview",
+      expiresAt: "2026-12-02T12:00:00.000Z",
+    });
+
+    const preview = await createOpenLabsClient({
+      token: "secret-token",
+      fetchImpl: createFetch(responses),
+    }).prepareVSCode();
+
+    const url = new URL(preview.url);
+    expect(url.searchParams.get("folder")).toBe("/tmp/openlabs-workspace");
+    expect(url.searchParams.get("token")).toBe("preview");
+  });
+
   it.each([
     [401, "UNAUTHORIZED"],
     [403, "ACCOUNT_NOT_ELIGIBLE"],
