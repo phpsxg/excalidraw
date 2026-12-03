@@ -24,5 +24,7 @@ Workflow for changing translations:
 - Never expose `OPENLABS_TOKEN` in client code, scene data, logs, fixtures, screenshots, or error payloads. Read it only in the server-side sandbox handler.
 - Persist only the stable OpenLabs VS Code marker. Keep expiring preview URLs in transient component state and request a new one after mount, refresh, or retry.
 - Keep every sandbox command, port, path, and code-server version fixed server-side. Do not accept caller-provided setup input.
+- Require a valid signed access session before provisioning; keep `APP_ACCESS_CODE` and `APP_SESSION_SECRET` server-side and never include them in client code or responses.
+- Keep sandbox endpoints same-origin and rate-limited. Document when rate limits are per-instance and best-effort rather than globally persistent.
 - Return `null` from the custom renderer for non-OpenLabs embeds so the existing renderer, sandbox policy, and allowlist behavior remain unchanged.
 - Run the focused OpenLabs API, component, element, toolbar, and app tests before the repository-wide typecheck, update tests, and build.

@@ -54,6 +54,10 @@ The detailed design and execution plan are in:
 - GitHub synchronization: pending final verification.
 - Vercel project import and production deployment: pending final verification and GitHub synchronization.
 - `OPENLABS_TOKEN`: must be configured as a server-side Vercel environment variable by the user; it must never be pasted into chat.
+- `APP_ACCESS_CODE`: required server-side access code (at least 16 characters); share it privately with intended reviewers.
+- `APP_SESSION_SECRET`: required server-side signing secret (at least 32 characters); use a newly generated random value and keep it private.
+- The access code creates an eight-hour, host-only, HttpOnly, Secure, SameSite=Strict cookie. Access-code attempts are limited to 5 per 15 minutes and sandbox requests to 3 per 10 minutes per Vercel function instance. The in-memory limits are best-effort across serverless instances; use a shared rate-limit store or Vercel Firewall for sustained public traffic.
+- Set Vercel Deployment Protection to **Standard Protection** for the production domain after configuring the access gate. Keep preview deployments protected. The production page remains viewable, but only visitors with the access code can create the sandbox session.
 
 ## Final verification evidence
 
@@ -84,5 +88,5 @@ After production deployment and server-side token configuration:
 - Review follow-up added function-instance request deduplication, strict exec response validation, a visible desktop toolbar button, and an undo/redo regression test.
 - Enable deployment access protection before configuring the sandbox token. An unprotected deployment would allow visitors to open the shared sandbox terminal.
 - No changes were made to Excalidraw's serialized element schema.
-- No Supabase, app login, collaboration, or MCP product integration was added.
+- No OAuth or account registration is used; access is gated by a shared access code.
 - Live sandbox acceptance cannot be truthfully marked complete until the Vercel environment variable is configured and the production flow is exercised.

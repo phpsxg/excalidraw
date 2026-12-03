@@ -1,7 +1,21 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { OpenLabsError } from "./_openlabs";
+import { createAccessSession } from "./_access";
 import handler from "./sandbox";
+
+const SESSION_SECRET = "0123456789abcdef0123456789abcdef";
+let requestNumber = Date.now() % 100_000;
+const authorizedRequest = (url: string, init: RequestInit = {}) =>
+  new Request(url, {
+    ...init,
+    headers: {
+      origin: new URL(url).origin,
+      ...init.headers,
+      cookie: `openlabs_access=${createAccessSession(SESSION_SECRET)}`,
+      "x-real-ip": `203.0.113.${++requestNumber}`,
+    },
+  });
 
 const mocks = vi.hoisted(() => ({
   prepareVSCode: vi.fn(),
@@ -19,6 +33,7 @@ vi.mock("./_openlabs", async (importOriginal) => {
 describe("POST /api/sandbox", () => {
   beforeEach(() => {
     vi.stubEnv("OPENLABS_TOKEN", "server-only-token");
+    vi.stubEnv("APP_SESSION_SECRET", SESSION_SECRET);
     mocks.prepareVSCode.mockReset();
     mocks.createOpenLabsClient.mockReset();
     mocks.createOpenLabsClient.mockReturnValue({
@@ -32,7 +47,7 @@ describe("POST /api/sandbox", () => {
 
   it("rejects non-POST methods", async () => {
     const response = await handler.fetch(
-      new Request("https://example.test/api/sandbox", { method: "GET" }),
+      authorizedRequest("https://example.test/api/sandbox", { method: "GET" }),
     );
 
     expect(response.status).toBe(405);
@@ -40,11 +55,66 @@ describe("POST /api/sandbox", () => {
     expect(mocks.createOpenLabsClient).not.toHaveBeenCalled();
   });
 
+  it("rejects requests without an access session before provisioning", async () => {
+    mocks.prepareVSCode.mockResolvedValue({
+      url: "https://preview.example.test/session",
+      expiresAt: "2026-12-02T12:00:00.000Z",
+    });
+
+    const response = await handler.fetch(
+      new Request("https://example.test/api/sandbox", { method: "POST" }),
+    );
+
+    expect(response.status).toBe(401);
+    expect(mocks.createOpenLabsClient).not.toHaveBeenCalled();
+  });
+
+  it("rejects an invalid or expired access session", async () => {
+    const response = await handler.fetch(
+      new Request("https://example.test/api/sandbox", {
+        method: "POST",
+        headers: {
+          cookie: "openlabs_access=not-a-valid-session",
+          "x-real-ip": `203.0.113.${++requestNumber}`,
+        },
+      }),
+    );
+
+    expect(response.status).toBe(401);
+    expect(mocks.createOpenLabsClient).not.toHaveBeenCalled();
+  });
+
+  it("rejects a cross-origin request even with a valid access session", async () => {
+    const response = await handler.fetch(
+      authorizedRequest("https://example.test/api/sandbox", {
+        method: "POST",
+        headers: { origin: "https://attacker.test" },
+      }),
+    );
+
+    expect(response.status).toBe(403);
+    expect(mocks.createOpenLabsClient).not.toHaveBeenCalled();
+  });
+
+  it("fails closed when the session signing secret is too short", async () => {
+    vi.stubEnv("APP_SESSION_SECRET", "weak-secret");
+
+    const response = await handler.fetch(
+      authorizedRequest("https://example.test/api/sandbox", { method: "POST" }),
+    );
+
+    expect(response.status).toBe(500);
+    expect(await response.json()).toMatchObject({
+      error: { code: "CONFIGURATION_ERROR" },
+    });
+    expect(mocks.createOpenLabsClient).not.toHaveBeenCalled();
+  });
+
   it("reports missing server configuration without exposing credentials", async () => {
     vi.stubEnv("OPENLABS_TOKEN", "");
 
     const response = await handler.fetch(
-      new Request("https://example.test/api/sandbox", { method: "POST" }),
+      authorizedRequest("https://example.test/api/sandbox", { method: "POST" }),
     );
 
     expect(response.status).toBe(500);
@@ -62,7 +132,7 @@ describe("POST /api/sandbox", () => {
     });
 
     const response = await handler.fetch(
-      new Request("https://example.test/api/sandbox", {
+      authorizedRequest("https://example.test/api/sandbox", {
         method: "POST",
         body: JSON.stringify({ command: "rm -rf /", port: 9999 }),
       }),
@@ -90,7 +160,7 @@ describe("POST /api/sandbox", () => {
     mocks.prepareVSCode.mockRejectedValue(new OpenLabsError(code, status));
 
     const response = await handler.fetch(
-      new Request("https://example.test/api/sandbox", { method: "POST" }),
+      authorizedRequest("https://example.test/api/sandbox", { method: "POST" }),
     );
     const body = await response.json();
 
@@ -108,7 +178,7 @@ describe("POST /api/sandbox", () => {
     });
 
     const response = await handler.fetch(
-      new Request("https://example.test/api/sandbox", { method: "POST" }),
+      authorizedRequest("https://example.test/api/sandbox", { method: "POST" }),
     );
 
     expect(response.status).toBe(502);
@@ -125,13 +195,13 @@ describe("POST /api/sandbox", () => {
 
     await Promise.all([
       handler.fetch(
-        new Request("https://example.test/api/sandbox", {
+        authorizedRequest("https://example.test/api/sandbox", {
           method: "POST",
           body: JSON.stringify({ sandboxId: "first", command: "first" }),
         }),
       ),
       handler.fetch(
-        new Request("https://example.test/api/sandbox", {
+        authorizedRequest("https://example.test/api/sandbox", {
           method: "POST",
           body: JSON.stringify({ sandboxId: "second", command: "second" }),
         }),
@@ -143,5 +213,30 @@ describe("POST /api/sandbox", () => {
       token: "server-only-token",
     });
     expect(mocks.prepareVSCode).toHaveBeenCalledTimes(1);
+  });
+
+  it("rate limits repeated sandbox provisioning from one client", async () => {
+    mocks.prepareVSCode.mockResolvedValue({
+      url: "https://preview.example.test/session",
+      expiresAt: "2026-12-02T12:00:00.000Z",
+    });
+    const responses = await Promise.all(
+      Array.from({ length: 4 }, () =>
+        handler.fetch(
+          new Request("https://example.test/api/sandbox", {
+            method: "POST",
+            headers: {
+              cookie: `openlabs_access=${createAccessSession(SESSION_SECRET)}`,
+              origin: "https://example.test",
+              "x-real-ip": "203.0.113.99",
+            },
+          }),
+        ),
+      ),
+    );
+
+    expect(responses.map((response) => response.status)).toEqual([
+      200, 200, 200, 429,
+    ]);
   });
 });

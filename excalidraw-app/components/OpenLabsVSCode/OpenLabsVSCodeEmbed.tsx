@@ -1,4 +1,10 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type FormEvent,
+} from "react";
 
 import type {
   ExcalidrawEmbeddableElement,
@@ -9,6 +15,7 @@ import "./OpenLabsVSCodeEmbed.scss";
 
 type LoadState =
   | { status: "loading" }
+  | { status: "locked"; message?: string }
   | { status: "ready"; url: string }
   | { status: "error"; message: string };
 
@@ -66,6 +73,7 @@ export const OpenLabsVSCodeEmbed = ({
 }) => {
   const [attempt, setAttempt] = useState(0);
   const [state, setState] = useState<LoadState>({ status: "loading" });
+  const [accessCode, setAccessCode] = useState("");
 
   useEffect(() => {
     const controller = new AbortController();
@@ -74,6 +82,20 @@ export const OpenLabsVSCodeEmbed = ({
     const prepare = async () => {
       setState({ status: "loading" });
       try {
+        const accessResponse = await fetch("/api/access", {
+          method: "GET",
+          signal: controller.signal,
+        });
+        if (accessResponse.status === 401) {
+          if (mounted) {
+            setState({ status: "locked" });
+          }
+          return;
+        }
+        if (!accessResponse.ok) {
+          throw new Error(await readErrorMessage(accessResponse));
+        }
+
         const response = await fetch("/api/sandbox", {
           method: "POST",
           signal: controller.signal,
@@ -113,6 +135,34 @@ export const OpenLabsVSCodeEmbed = ({
   }, [attempt]);
 
   const retry = useCallback(() => setAttempt((value) => value + 1), []);
+  const unlock = useCallback(
+    async (event: FormEvent<HTMLFormElement>) => {
+      event.preventDefault();
+      setState({ status: "loading" });
+      try {
+        const response = await fetch("/api/access", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ accessCode }),
+        });
+        if (!response.ok) {
+          setState({
+            status: "locked",
+            message: await readErrorMessage(response),
+          });
+          return;
+        }
+        setAccessCode("");
+        setAttempt((value) => value + 1);
+      } catch (error) {
+        setState({
+          status: "locked",
+          message: error instanceof Error ? error.message : DEFAULT_ERROR,
+        });
+      }
+    },
+    [accessCode],
+  );
   const handlePreviewFailure = useCallback(
     () => setState({ status: "error", message: PREVIEW_ERROR }),
     [],
@@ -135,6 +185,26 @@ export const OpenLabsVSCodeEmbed = ({
           <span className="openlabs-vscode-embed__spinner" aria-hidden="true" />
           <span>Preparing OpenLabs VS Code…</span>
         </div>
+      ) : state.status === "locked" ? (
+        <form
+          className="openlabs-vscode-embed__access"
+          onSubmit={unlock}
+          aria-label="Sandbox access"
+        >
+          <label htmlFor={`openlabs-access-${element.id}`}>
+            Sandbox access code
+          </label>
+          <input
+            autoComplete="current-password"
+            id={`openlabs-access-${element.id}`}
+            onChange={(event) => setAccessCode(event.target.value)}
+            type="password"
+            value={accessCode}
+            required
+          />
+          {state.message ? <span role="alert">{state.message}</span> : null}
+          <button type="submit">Unlock VS Code</button>
+        </form>
       ) : (
         <div role="alert" className="openlabs-vscode-embed__status">
           <span>{state.message}</span>

@@ -39,6 +39,14 @@ describe("OpenLabsVSCodeEmbed", () => {
         expiresAt: "2026-12-02T12:00:00.000Z",
       }),
     );
+    fetchMock
+      .mockResolvedValueOnce(response({ authorized: true }))
+      .mockResolvedValueOnce(
+        response({
+          url: "https://preview.example.test/session",
+          expiresAt: "2026-12-02T12:00:00.000Z",
+        }),
+      );
     vi.stubGlobal("fetch", fetchMock);
 
     render(<OpenLabsVSCodeEmbed element={element} />);
@@ -49,25 +57,81 @@ describe("OpenLabsVSCodeEmbed", () => {
       "src",
       "https://preview.example.test/session",
     );
-    expect(fetchMock).toHaveBeenCalledWith(
+    expect(fetchMock).toHaveBeenNthCalledWith(
+      1,
+      "/api/access",
+      expect.objectContaining({ method: "GET" }),
+    );
+    expect(fetchMock).toHaveBeenNthCalledWith(
+      2,
       "/api/sandbox",
-      expect.objectContaining({
-        method: "POST",
-        signal: expect.any(AbortSignal),
-      }),
+      expect.objectContaining({ method: "POST" }),
     );
     expect(fetchMock.mock.calls[0][1]).not.toHaveProperty("headers");
+  });
+
+  it("asks for an access code before requesting a sandbox", async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValue(response({ error: { code: "UNAUTHORIZED" } }, 401));
+    vi.stubGlobal("fetch", fetchMock);
+
+    render(<OpenLabsVSCodeEmbed element={element} />);
+
+    expect(await screen.findByLabelText(/access code/i)).toBeInTheDocument();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(fetchMock).toHaveBeenCalledWith(
+      "/api/access",
+      expect.objectContaining({ method: "GET" }),
+    );
+  });
+
+  it("unlocks with the access code before provisioning", async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(response({ error: { code: "UNAUTHORIZED" } }, 401))
+      .mockResolvedValueOnce(response({ authorized: true }))
+      .mockResolvedValueOnce(response({ authorized: true }))
+      .mockResolvedValueOnce(
+        response({
+          url: "https://preview.example.test/unlocked",
+          expiresAt: "2026-12-02T12:00:00.000Z",
+        }),
+      );
+    vi.stubGlobal("fetch", fetchMock);
+
+    render(<OpenLabsVSCodeEmbed element={element} />);
+
+    fireEvent.change(await screen.findByLabelText(/access code/i), {
+      target: { value: "class-demo-secret" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /unlock vs code/i }));
+
+    expect(await screen.findByTitle("OpenLabs VS Code")).toHaveAttribute(
+      "src",
+      "https://preview.example.test/unlocked",
+    );
+    expect(fetchMock).toHaveBeenNthCalledWith(
+      2,
+      "/api/access",
+      expect.objectContaining({
+        method: "POST",
+        body: JSON.stringify({ accessCode: "class-demo-secret" }),
+      }),
+    );
   });
 
   it("keeps the element and exposes retry after an API failure", async () => {
     const fetchMock = vi
       .fn()
+      .mockResolvedValueOnce(response({ authorized: true }))
       .mockResolvedValueOnce(
         response(
           { error: { code: "SANDBOX_BUSY", message: "Sandbox is busy" } },
           503,
         ),
       )
+      .mockResolvedValueOnce(response({ authorized: true }))
       .mockResolvedValueOnce(
         response({
           url: "https://preview.example.test/retry",
@@ -84,7 +148,7 @@ describe("OpenLabsVSCodeEmbed", () => {
       "src",
       "https://preview.example.test/retry",
     );
-    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(fetchMock).toHaveBeenCalledTimes(4);
   });
 
   it("offers retry when the preview iframe expires or fails", async () => {

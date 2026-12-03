@@ -34,6 +34,33 @@
   }
 }
 
+.openlabs-vscode-embed__access {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  width: min(100%, 20rem);
+
+  input {
+    box-sizing: border-box;
+    width: 100%;
+    padding: 0.625rem 0.75rem;
+    border: 1px solid var(--color-surface-high);
+    border-radius: 0.5rem;
+    background: var(--color-surface);
+    color: inherit;
+    font: inherit;
+  }
+
+  button {
+    padding: 0.5rem 0.875rem;
+    border: 0;
+    border-radius: 0.5rem;
+    background: var(--color-primary);
+    color: var(--color-on-primary-container);
+    cursor: pointer;
+  }
+}
+
 .openlabs-vscode-embed__spinner {
   width: 1.5rem;
   height: 1.5rem;
