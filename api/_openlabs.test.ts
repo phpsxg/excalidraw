@@ -104,6 +104,10 @@ describe("createOpenLabsClient", () => {
     expect(install.command).toContain("code-server-4.146.0-linux-amd64");
     expect(start).toMatchObject({ background: true });
     expect(start.command).toContain("--bind-addr 0.0.0.0:8080 --auth none");
+    expect(start.command).toContain("/tmp/openlabs-workspace");
+    expect(start.command).toContain("mkdir -p '/tmp/openlabs-workspace'");
+    expect(start.command).toContain('readlink "/proc/$listener_pid/cwd"');
+    expect(start.command).toContain('kill "$listener_pid"');
   });
 
   it("treats a start conflict as an in-progress sandbox", async () => {
@@ -189,3 +193,4 @@ describe("createOpenLabsClient", () => {
     expect(error.message).not.toContain("secret");
   });
 });
+

@@ -2,6 +2,7 @@ const OPENLABS_API_BASE =
   "https://openlabs.live/api/builder-sandbox/v1" as const;
 const CODE_SERVER_VERSION = "4.146.0" as const;
 const CODE_SERVER_DIR = `/tmp/code-server-${CODE_SERVER_VERSION}-linux-amd64`;
+const WORKSPACE_DIR = "/tmp/openlabs-workspace";
 const START_POLL_ATTEMPTS = 6;
 const START_POLL_INTERVAL_MS = 1_500;
 
@@ -16,9 +17,17 @@ const INSTALL_COMMAND = [
 
 const START_COMMAND = [
   "set -eu",
-  "if ! (command -v ss >/dev/null 2>&1 && ss -ltn | grep -q ':8080 '); then",
-  `  exec '${CODE_SERVER_DIR}/bin/code-server' --bind-addr 0.0.0.0:8080 --auth none ~`,
+  `mkdir -p '${WORKSPACE_DIR}'`,
+  "if command -v ss >/dev/null 2>&1; then",
+  "  listener_pid=$(ss -ltnp | awk '/:8080[[:space:]]/ { if (match($0, /pid=[0-9]+/)) { print substr($0, RSTART + 4, RLENGTH - 4); exit } }')",
+  "  if [ -n \"$listener_pid\" ]; then",
+  `    if [ \"$(readlink \"/proc/$listener_pid/cwd\" 2>/dev/null || true)\" = '${WORKSPACE_DIR}' ]; then exit 0; fi`,
+  "    kill \"$listener_pid\"",
+  "    sleep 1",
+  "  fi",
   "fi",
+  `cd '${WORKSPACE_DIR}'`,
+  `exec '${CODE_SERVER_DIR}/bin/code-server' --bind-addr 0.0.0.0:8080 --auth none '${WORKSPACE_DIR}'`,
 ].join("\n");
 
 export type SandboxPreview = {
@@ -213,3 +222,4 @@ export const createOpenLabsClient = ({
     },
   };
 };
+
