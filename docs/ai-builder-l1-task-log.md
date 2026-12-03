@@ -31,13 +31,15 @@ The detailed design and execution plan are in:
 
 ## Implementation summary
 
-- `api/_openlabs.ts` — typed OpenLabs client, lifecycle polling, fixed idempotent setup, validation, safe errors, and same-instance concurrent request deduplication.
+- `api/_openlabs.ts` — typed OpenLabs client, lifecycle polling, fixed idempotent setup, validation, safe errors, same-instance concurrent request deduplication, and a writable `/tmp/openlabs-workspace` with a private writable code-server home. Existing servers started in `/home` are migrated on the next provision request.
 - `api/sandbox.ts` — POST-only Vercel Web Handler with server-only configuration and stable JSON responses.
 - `packages/element/src/embeddable.ts` — stable marker and exact hostname allowlist entry.
 - `excalidraw-app/components/OpenLabsVSCode/` — loading, ready, failure, retry, abort, and iframe-failure UI.
 - `packages/excalidraw/components/App.tsx` — centered 960×600 ordinary embeddable insertion and selection/history capture.
 - Desktop and mobile toolbars — localized OpenLabs VS Code action and icon.
 - `excalidraw-app/App.tsx` — custom rendering only for the stable marker.
+- `excalidraw-app/components/AppThemeToggle.tsx` — a visible light/dark toggle in the top-right UI; first load remains light and the existing theme hook persists the choice locally.
+- New code-server homes default to `Default Dark Modern` with an orange editor caret, giving the Windows system pointer a dark editor surface for stronger contrast.
 - `vercel.json` — 60-second function duration for sandbox preparation.
 
 ## Test-driven evidence
@@ -81,6 +83,7 @@ After production deployment and server-side token configuration:
 - [ ] Start a long-running process and confirm `Ctrl+C` stops it.
 - [ ] Refresh the whiteboard and confirm the element reconnects with `hello.py` still present.
 - [ ] Confirm ordinary YouTube/Figma/generic embeds still render normally.
+- [ ] Verify the top-right theme toggle switches the page between light and dark and remembers the choice after refresh.
 - [ ] Confirm browser DevTools and saved scene data contain no `OPENLABS_TOKEN` or OpenLabs bearer credential.
 
 ## Review notes
@@ -90,3 +93,4 @@ After production deployment and server-side token configuration:
 - No changes were made to Excalidraw's serialized element schema.
 - No OAuth or account registration is used; access is gated by a shared access code.
 - Live sandbox acceptance cannot be truthfully marked complete until the Vercel environment variable is configured and the production flow is exercised.
+

@@ -108,6 +108,14 @@ describe("createOpenLabsClient", () => {
     expect(start.command).toContain("mkdir -p '/tmp/openlabs-workspace'");
     expect(start.command).toContain('readlink "/proc/$listener_pid/cwd"');
     expect(start.command).toContain('kill "$listener_pid"');
+    expect(start.command).toContain(
+      "export HOME='/tmp/openlabs-workspace/.home'",
+    );
+    expect(start.command).toContain(
+      '"workbench.colorTheme":"Default Dark Modern"',
+    );
+    expect(start.command).toContain('"editorCursor.foreground":"#FF5C00"');
+    expect(start.command).toContain(".code-server-config-v2");
   });
 
   it("treats a start conflict as an in-progress sandbox", async () => {

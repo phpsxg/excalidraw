@@ -3,6 +3,10 @@ const OPENLABS_API_BASE =
 const CODE_SERVER_VERSION = "4.146.0" as const;
 const CODE_SERVER_DIR = `/tmp/code-server-${CODE_SERVER_VERSION}-linux-amd64`;
 const WORKSPACE_DIR = "/tmp/openlabs-workspace";
+const USER_HOME = `${WORKSPACE_DIR}/.home`;
+const USER_SETTINGS_DIR = `${USER_HOME}/.local/share/code-server/User`;
+const USER_SETTINGS = `${USER_SETTINGS_DIR}/settings.json`;
+const STARTUP_CONFIG_MARKER = `${WORKSPACE_DIR}/.code-server-config-v2`;
 const START_POLL_ATTEMPTS = 6;
 const START_POLL_INTERVAL_MS = 1_500;
 
@@ -21,11 +25,17 @@ const START_COMMAND = [
   "if command -v ss >/dev/null 2>&1; then",
   "  listener_pid=$(ss -ltnp | awk '/:8080[[:space:]]/ { if (match($0, /pid=[0-9]+/)) { print substr($0, RSTART + 4, RLENGTH - 4); exit } }')",
   '  if [ -n "$listener_pid" ]; then',
-  `    if [ "$(readlink "/proc/$listener_pid/cwd" 2>/dev/null || true)" = '${WORKSPACE_DIR}' ]; then exit 0; fi`,
+  `    if [ "$(readlink "/proc/$listener_pid/cwd" 2>/dev/null || true)" = '${WORKSPACE_DIR}' ] && [ -f '${STARTUP_CONFIG_MARKER}' ]; then exit 0; fi`,
   '    kill "$listener_pid"',
   "    sleep 1",
   "  fi",
   "fi",
+  `export HOME='${USER_HOME}'`,
+  `mkdir -p '${USER_SETTINGS_DIR}'`,
+  `if [ ! -f '${USER_SETTINGS}' ]; then`,
+  `  printf '%s\\n' '{"workbench.colorTheme":"Default Dark Modern","workbench.colorCustomizations":{"editorCursor.foreground":"#FF5C00"}}' > '${USER_SETTINGS}'`,
+  "fi",
+  `touch '${STARTUP_CONFIG_MARKER}'`,
   `cd '${WORKSPACE_DIR}'`,
   `exec '${CODE_SERVER_DIR}/bin/code-server' --bind-addr 0.0.0.0:8080 --auth none '${WORKSPACE_DIR}'`,
 ].join("\n");
