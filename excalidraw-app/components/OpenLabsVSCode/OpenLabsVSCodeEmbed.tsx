@@ -11,11 +11,17 @@ import type {
   NonDeleted,
 } from "@excalidraw/element/types";
 
+import {
+  OPENLABS_SANDBOX_STATUS_CHANGED_EVENT,
+  OPENLABS_SANDBOX_STOPPED_EVENT,
+} from "../OpenLabsSandboxEvents";
+
 import "./OpenLabsVSCodeEmbed.scss";
 
 type LoadState =
   | { status: "loading" }
   | { status: "locked"; message?: string }
+  | { status: "stopped" }
   | { status: "ready"; url: string }
   | { status: "error"; message: string };
 
@@ -71,9 +77,24 @@ export const OpenLabsVSCodeEmbed = ({
 }: {
   element: NonDeleted<ExcalidrawEmbeddableElement>;
 }) => {
+  const hostRef = useRef<HTMLDivElement>(null);
   const [attempt, setAttempt] = useState(0);
   const [state, setState] = useState<LoadState>({ status: "loading" });
   const [accessCode, setAccessCode] = useState("");
+
+  useEffect(() => {
+    const ownerWindow = hostRef.current?.ownerDocument.defaultView;
+    if (!ownerWindow) {
+      return;
+    }
+    const onStopped = () => setState({ status: "stopped" });
+    ownerWindow.addEventListener(OPENLABS_SANDBOX_STOPPED_EVENT, onStopped);
+    return () =>
+      ownerWindow.removeEventListener(
+        OPENLABS_SANDBOX_STOPPED_EVENT,
+        onStopped,
+      );
+  }, [element.id]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -115,6 +136,12 @@ export const OpenLabsVSCodeEmbed = ({
         }
         if (mounted) {
           setState({ status: "ready", url: preview.url });
+          const ownerWindow = hostRef.current?.ownerDocument.defaultView;
+          if (ownerWindow) {
+            ownerWindow.dispatchEvent(
+              new ownerWindow.Event(OPENLABS_SANDBOX_STATUS_CHANGED_EVENT),
+            );
+          }
         }
       } catch (error) {
         if (!mounted || controller.signal.aborted) {
@@ -170,16 +197,43 @@ export const OpenLabsVSCodeEmbed = ({
 
   if (state.status === "ready") {
     return (
-      <PreviewFrame
-        elementId={element.id}
-        url={state.url}
-        onFailure={handlePreviewFailure}
-      />
+      <div
+        className="openlabs-vscode-embed__frame-host"
+        data-element-id={element.id}
+        ref={hostRef}
+      >
+        <PreviewFrame
+          elementId={element.id}
+          url={state.url}
+          onFailure={handlePreviewFailure}
+        />
+      </div>
+    );
+  }
+
+  if (state.status === "stopped") {
+    return (
+      <div
+        className="openlabs-vscode-embed"
+        data-element-id={element.id}
+        ref={hostRef}
+      >
+        <div className="openlabs-vscode-embed__status">
+          <span>Sandbox stopped. Save and reconnect to continue.</span>
+          <button type="button" onClick={retry}>
+            Reconnect VS Code
+          </button>
+        </div>
+      </div>
     );
   }
 
   return (
-    <div className="openlabs-vscode-embed" data-element-id={element.id}>
+    <div
+      className="openlabs-vscode-embed"
+      data-element-id={element.id}
+      ref={hostRef}
+    >
       {state.status === "loading" ? (
         <div role="status" className="openlabs-vscode-embed__status">
           <span className="openlabs-vscode-embed__spinner" aria-hidden="true" />

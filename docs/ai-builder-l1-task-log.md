@@ -94,3 +94,12 @@ After production deployment and server-side token configuration:
 - No OAuth or account registration is used; access is gated by a shared access code.
 - Live sandbox acceptance cannot be truthfully marked complete until the Vercel environment variable is configured and the production flow is exercised.
 
+## Sandbox management extension — 2026-12-04
+
+- Discovery confirmed the OpenLabs account token exposes one `/sandbox` status; an unauthenticated `OPTIONS` probe confirmed `POST /sandbox/stop` is an accepted method without invoking it.
+- Added a protected same-origin status API and manual stop API, plus a top-right Sandbox manager showing `0/1` or `1/1`.
+- Stop uses a two-step confirmation warning that active VS Code sessions disconnect and unsaved editor changes may be lost. An open embed switches to a stopped screen and offers reconnect.
+- Moved the existing three-per-ten-minute launch limiter to the point immediately before a start request. Reusing `started` and polling `starting`/`stopping` do not use launch attempts; a `409` race refunds the reserved attempt. Status has a separate 60/10-minute guard and stop has a separate 3/10-minute guard.
+- Added explicit Vercel function durations for status (15 seconds) and stop (60 seconds).
+- Added the design and implementation records at `docs/superpowers/specs/2026-12-04-openlabs-sandbox-management-design.md` and `docs/superpowers/plans/2026-12-04-openlabs-sandbox-management.md`.
+- Verification: focused tests pass (59 tests); TypeScript, ESLint with zero warnings, Prettier and the production build pass. The complete suite passed 3,023 tests; two loading-timeout cases passed when rerun alone.

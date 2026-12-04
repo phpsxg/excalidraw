@@ -26,4 +26,3 @@ describe("AppThemeToggle", () => {
     expect(onChange).toHaveBeenCalledWith(THEME.LIGHT);
   });
 });
-

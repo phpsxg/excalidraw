@@ -45,6 +45,11 @@ export type SandboxPreview = {
   expiresAt: string;
 };
 
+export type SandboxStatus = {
+  state: string | null;
+  activeCount: 0 | 1;
+};
+
 export type ClientErrorCode =
   | "CONFIGURATION_ERROR"
   | "UNAUTHORIZED"
@@ -144,7 +149,7 @@ export const createOpenLabsClient = ({
   }
 
   const request = async (
-    path: "/sandbox" | "/sandbox/exec" | "/sandbox/preview",
+    path: "/sandbox" | "/sandbox/stop" | "/sandbox/exec" | "/sandbox/preview",
     init: RequestInit = {},
     allowedStatuses: readonly number[] = [],
   ): Promise<unknown> => {
@@ -165,10 +170,11 @@ export const createOpenLabsClient = ({
       throw mapStatusError(response.status);
     }
     if (allowedStatuses.includes(response.status)) {
-      return null;
+      return { allowedStatus: response.status };
     }
     try {
-      return await response.json();
+      const body = await response.text();
+      return body ? JSON.parse(body) : null;
     } catch {
       throw new OpenLabsError("UPSTREAM_ERROR", 502);
     }
@@ -184,11 +190,48 @@ export const createOpenLabsClient = ({
       }),
     });
 
-  const prepare = async (): Promise<SandboxPreview> => {
+  const getSandboxStatus = async (): Promise<SandboxStatus> => {
+    const state = getSandboxState(await request("/sandbox", { method: "GET" }));
+    return {
+      state,
+      activeCount:
+        state === "started" || state === "starting" || state === "stopping"
+          ? 1
+          : 0,
+    };
+  };
+
+  const stopSandbox = async () => {
+    await request("/sandbox/stop", { method: "POST" });
+  };
+
+  const prepare = async (
+    beforeStart?: () => (() => void) | void,
+  ): Promise<SandboxPreview> => {
     let state = getSandboxState(await request("/sandbox", { method: "GET" }));
 
+    if (state === "starting" || state === "stopping") {
+      for (let attempt = 0; attempt < START_POLL_ATTEMPTS; attempt++) {
+        await sleep(START_POLL_INTERVAL_MS);
+        state = getSandboxState(await request("/sandbox", { method: "GET" }));
+        if (
+          state === "started" ||
+          (state !== "starting" && state !== "stopping")
+        ) {
+          break;
+        }
+      }
+      if (state === "starting" || state === "stopping") {
+        throw new OpenLabsError("START_TIMEOUT", 504);
+      }
+    }
+
     if (state !== "started") {
-      await request("/sandbox", { method: "POST" }, [409]);
+      const releaseStartLimit = beforeStart?.();
+      const startResult = await request("/sandbox", { method: "POST" }, [409]);
+      if (isRecord(startResult) && startResult.allowedStatus === 409) {
+        releaseStartLimit?.();
+      }
       for (let attempt = 0; attempt < START_POLL_ATTEMPTS; attempt++) {
         await sleep(START_POLL_INTERVAL_MS);
         state = getSandboxState(await request("/sandbox", { method: "GET" }));
@@ -224,9 +267,13 @@ export const createOpenLabsClient = ({
   let inFlight: Promise<SandboxPreview> | null = null;
 
   return {
-    prepareVSCode(): Promise<SandboxPreview> {
+    getSandboxStatus,
+    stopSandbox,
+    prepareVSCode(
+      beforeStart?: () => (() => void) | void,
+    ): Promise<SandboxPreview> {
       if (!inFlight) {
-        inFlight = prepare().finally(() => {
+        inFlight = prepare(beforeStart).finally(() => {
           inFlight = null;
         });
       }
@@ -234,4 +281,3 @@ export const createOpenLabsClient = ({
     },
   };
 };
-

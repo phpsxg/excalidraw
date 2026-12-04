@@ -2,6 +2,12 @@
   "functions": {
     "api/sandbox.ts": {
       "maxDuration": 60
+    },
+    "api/sandbox/status.ts": {
+      "maxDuration": 15
+    },
+    "api/sandbox/stop.ts": {
+      "maxDuration": 60
     }
   },
   "headers": [

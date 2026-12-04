@@ -4,6 +4,9 @@ export const ACCESS_COOKIE_NAME = "openlabs_access";
 export const ACCESS_SESSION_TTL_SECONDS = 8 * 60 * 60;
 
 const RATE_LIMITS = new Map<string, { count: number; resetAt: number }>();
+type RateLimitResult =
+  | { allowed: true; retryAfter: 0; resetAt: number }
+  | { allowed: false; retryAfter: number };
 
 const signExpiry = (expiresAt: number, secret: string) =>
   createHmac("sha256", secret)
@@ -72,7 +75,7 @@ export const consumeRateLimit = (
     windowMs,
     now = Date.now(),
   }: { limit: number; windowMs: number; now?: number },
-) => {
+): RateLimitResult => {
   for (const [entryKey, entry] of RATE_LIMITS) {
     if (entry.resetAt <= now) {
       RATE_LIMITS.delete(entryKey);
@@ -81,8 +84,9 @@ export const consumeRateLimit = (
 
   const entry = RATE_LIMITS.get(key);
   if (!entry || entry.resetAt <= now) {
-    RATE_LIMITS.set(key, { count: 1, resetAt: now + windowMs });
-    return { allowed: true, retryAfter: 0 };
+    const resetAt = now + windowMs;
+    RATE_LIMITS.set(key, { count: 1, resetAt });
+    return { allowed: true, retryAfter: 0, resetAt };
   }
   if (entry.count >= limit) {
     return {
@@ -91,5 +95,17 @@ export const consumeRateLimit = (
     };
   }
   entry.count += 1;
-  return { allowed: true, retryAfter: 0 };
+  return { allowed: true, retryAfter: 0, resetAt: entry.resetAt };
+};
+
+export const releaseRateLimit = (key: string, resetAt: number) => {
+  const entry = RATE_LIMITS.get(key);
+  if (!entry || entry.resetAt !== resetAt || entry.resetAt <= Date.now()) {
+    return;
+  }
+  if (entry.count <= 1) {
+    RATE_LIMITS.delete(key);
+    return;
+  }
+  entry.count -= 1;
 };

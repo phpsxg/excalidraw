@@ -9,4 +9,3 @@ export const AppThemeToggle = ({
   theme: Theme;
   onChange: (theme: Theme) => void;
 }) => <DarkModeToggle value={theme} onChange={onChange} />;
-

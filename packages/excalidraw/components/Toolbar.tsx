@@ -325,7 +325,7 @@ export const Toolbar = ({
           <IconButton
             type="button"
             icon={VSCodeIcon}
-            title={t("toolBar.openlabsVscode")}
+            title="OpenLabs Sandbox"
             aria-label={t("toolBar.openlabsVscode")}
             data-testid="toolbar-openlabs-vscode"
             disabled={isToolButtonDisabled(app, "embeddable")}

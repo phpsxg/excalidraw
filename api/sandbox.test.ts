@@ -216,13 +216,17 @@ describe("POST /api/sandbox", () => {
   });
 
   it("rate limits repeated sandbox provisioning from one client", async () => {
-    mocks.prepareVSCode.mockResolvedValue({
-      url: "https://preview.example.test/session",
-      expiresAt: "2026-12-02T12:00:00.000Z",
+    mocks.prepareVSCode.mockImplementation(async (beforeStart?: () => void) => {
+      beforeStart?.();
+      return {
+        url: "https://preview.example.test/session",
+        expiresAt: "2026-12-02T12:00:00.000Z",
+      };
     });
-    const responses = await Promise.all(
-      Array.from({ length: 4 }, () =>
-        handler.fetch(
+    const responses: Response[] = [];
+    for (let index = 0; index < 4; index++) {
+      responses.push(
+        await handler.fetch(
           new Request("https://example.test/api/sandbox", {
             method: "POST",
             headers: {
@@ -232,8 +236,8 @@ describe("POST /api/sandbox", () => {
             },
           }),
         ),
-      ),
-    );
+      );
+    }
 
     expect(responses.map((response) => response.status)).toEqual([
       200, 200, 200, 429,

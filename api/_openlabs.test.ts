@@ -28,6 +28,35 @@ const createFetch = (responses: Response[]) =>
   });
 
 describe("createOpenLabsClient", () => {
+  it("reads the single sandbox status without provisioning", async () => {
+    const fetchImpl = createFetch([
+      jsonResponse({ sandbox: { state: "starting" } }),
+    ]);
+
+    await expect(
+      createOpenLabsClient({
+        token: "secret-token",
+        fetchImpl,
+      }).getSandboxStatus(),
+    ).resolves.toEqual({ state: "starting", activeCount: 1 });
+    expect(fetchImpl).toHaveBeenCalledOnce();
+    expect(fetchImpl.mock.calls[0][1]?.method).toBe("GET");
+  });
+
+  it("stops through the fixed OpenLabs stop endpoint and accepts an empty response", async () => {
+    const fetchImpl = createFetch([new Response(null, { status: 204 })]);
+
+    await createOpenLabsClient({
+      token: "secret-token",
+      fetchImpl,
+    }).stopSandbox();
+
+    expect(fetchImpl).toHaveBeenCalledWith(
+      "https://openlabs.live/api/builder-sandbox/v1/sandbox/stop",
+      expect.objectContaining({ method: "POST" }),
+    );
+  });
+
   it("uses only the fixed API origin and server-side bearer token", async () => {
     const fetchImpl = createFetch(startedResponses());
 
@@ -100,11 +129,14 @@ describe("createOpenLabsClient", () => {
     ]);
     const sleep = vi.fn(async () => undefined);
 
+    const beforeStart = vi.fn();
     await createOpenLabsClient({
       token: "secret-token",
       fetchImpl,
       sleep,
-    }).prepareVSCode();
+    }).prepareVSCode(beforeStart);
+
+    expect(beforeStart).toHaveBeenCalledOnce();
 
     expect(
       fetchImpl.mock.calls
@@ -143,13 +175,42 @@ describe("createOpenLabsClient", () => {
       ...startedResponses().slice(1),
     ]);
 
+    const releaseStartLimit = vi.fn();
+    const beforeStart = vi.fn(() => releaseStartLimit);
     await expect(
       createOpenLabsClient({
         token: "secret-token",
         fetchImpl,
         sleep: async () => undefined,
-      }).prepareVSCode(),
+      }).prepareVSCode(beforeStart),
     ).resolves.toMatchObject({ url: expect.stringMatching(/^https:/) });
+    expect(beforeStart).toHaveBeenCalledOnce();
+    expect(releaseStartLimit).toHaveBeenCalledOnce();
+  });
+
+  it("waits for a starting sandbox without reserving another launch attempt", async () => {
+    const fetchImpl = createFetch([
+      jsonResponse({ sandbox: { state: "starting" } }),
+      jsonResponse({ sandbox: { state: "started" } }),
+      ...startedResponses().slice(1),
+    ]);
+    const beforeStart = vi.fn();
+
+    await createOpenLabsClient({
+      token: "secret-token",
+      fetchImpl,
+      sleep: async () => undefined,
+    }).prepareVSCode(beforeStart);
+
+    expect(beforeStart).not.toHaveBeenCalled();
+    expect(
+      fetchImpl.mock.calls
+        .slice(0, 2)
+        .map(([url, init]) => [url, init?.method]),
+    ).toEqual([
+      ["https://openlabs.live/api/builder-sandbox/v1/sandbox", "GET"],
+      ["https://openlabs.live/api/builder-sandbox/v1/sandbox", "GET"],
+    ]);
   });
 
   it("rejects malformed status payloads and bounded start timeouts", async () => {
@@ -218,4 +279,3 @@ describe("createOpenLabsClient", () => {
     expect(error.message).not.toContain("secret");
   });
 });
-

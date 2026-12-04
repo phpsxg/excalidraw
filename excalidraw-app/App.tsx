@@ -153,6 +153,7 @@ import { AppSidebar } from "./components/AppSidebar";
 import { AppThemeToggle } from "./components/AppThemeToggle";
 import { OpenLabsVSCodeEmbed } from "./components/OpenLabsVSCode/OpenLabsVSCodeEmbed";
 import { isOpenLabsVSCodeElement } from "./components/OpenLabsVSCode/constants";
+import { OpenLabsSandboxManager } from "./components/OpenLabsSandboxManager";
 
 import type { CollabAPI } from "./collab/Collab";
 
@@ -1027,6 +1028,7 @@ const ExcalidrawWrapper = () => {
         renderTopRightUI={(isMobile) => {
           return (
             <div className="excalidraw-ui-top-right">
+              <OpenLabsSandboxManager />
               <AppThemeToggle theme={editorTheme} onChange={setAppTheme} />
               {!isMobile && collabAPI && isCollabAvailable && (
                 <>

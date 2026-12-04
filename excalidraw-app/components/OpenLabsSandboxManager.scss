@@ -1,0 +1,84 @@
+.openlabs-sandbox-manager {
+  position: relative;
+  z-index: 10;
+  font: 13px/1.4 system-ui, sans-serif;
+
+  button {
+    min-height: 2.25rem;
+    padding: 0.4rem 0.65rem;
+    border: 1px solid var(--color-surface-high);
+    border-radius: 0.5rem;
+    background: var(--color-surface);
+    color: var(--color-on-surface);
+    cursor: pointer;
+    font: inherit;
+
+    &:disabled {
+      cursor: wait;
+      opacity: 0.65;
+    }
+  }
+
+  &__trigger {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    white-space: nowrap;
+  }
+
+  &__indicator {
+    width: 0.55rem;
+    height: 0.55rem;
+    border-radius: 50%;
+    background: var(--color-danger);
+
+    &.is-active {
+      background: #22a06b;
+    }
+  }
+
+  &__panel {
+    position: absolute;
+    top: calc(100% + 0.5rem);
+    right: 0;
+    display: grid;
+    gap: 0.75rem;
+    box-sizing: border-box;
+    width: min(21rem, calc(100vw - 1rem));
+    padding: 1rem;
+    border: 1px solid var(--color-surface-high);
+    border-radius: 0.75rem;
+    background: var(--color-surface);
+    color: var(--color-on-surface);
+    box-shadow: 0 0.5rem 1.5rem #0003;
+  }
+
+  &__heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+  }
+
+  &__actions,
+  &__confirmation > div {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+
+  &__confirmation p,
+  .openlabs-sandbox-manager__panel > p {
+    margin: 0;
+  }
+
+  button.is-danger {
+    border-color: #dc5959;
+    color: #b42318;
+  }
+
+  &__error {
+    margin: 0;
+    color: #b42318;
+  }
+}

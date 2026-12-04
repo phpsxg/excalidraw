@@ -1,0 +1,3 @@
+export const OPENLABS_SANDBOX_STOPPED_EVENT = "openlabs-sandbox-stopped";
+export const OPENLABS_SANDBOX_STATUS_CHANGED_EVENT =
+  "openlabs-sandbox-status-changed";

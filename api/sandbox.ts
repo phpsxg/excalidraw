@@ -1,40 +1,27 @@
 import {
   createOpenLabsClient,
   OpenLabsError,
-  type ClientErrorCode,
   type SandboxPreview,
 } from "./_openlabs.js";
 import {
   consumeRateLimit,
   getClientAddress,
-  hasAccessSession,
+  releaseRateLimit,
 } from "./_access.js";
+import { authorizeSandboxRequest, sandboxErrorResponse } from "./_sandbox.js";
 
 let prepareInFlight: Promise<SandboxPreview> | null = null;
 
-const prepareSandbox = (token: string) => {
+const prepareSandbox = (token: string, beforeStart: () => void) => {
   if (!prepareInFlight) {
     prepareInFlight = createOpenLabsClient({ token })
-      .prepareVSCode()
+      .prepareVSCode(beforeStart)
       .finally(() => {
         prepareInFlight = null;
       });
   }
   return prepareInFlight;
 };
-
-const jsonError = (
-  code: ClientErrorCode | "INVALID_ORIGIN",
-  message: string,
-  status: number,
-) =>
-  Response.json(
-    { error: { code, message } },
-    {
-      status,
-      headers: { "cache-control": "no-store" },
-    },
-  );
 
 const isValidPreview = (
   value: unknown,
@@ -50,6 +37,12 @@ const isValidPreview = (
     preview.expiresAt.length > 0
   );
 };
+
+class SandboxRateLimitError extends Error {
+  constructor(public readonly retryAfter: number) {
+    super("Too many sandbox requests. Try later.");
+  }
+}
 
 export default {
   async fetch(request: Request): Promise<Response> {
@@ -68,60 +61,25 @@ export default {
       );
     }
 
-    const sessionSecret = process.env.APP_SESSION_SECRET?.trim();
-    if (!sessionSecret || sessionSecret.length < 32) {
-      return jsonError(
-        "CONFIGURATION_ERROR",
-        "Sandbox access is not configured on the server",
-        500,
-      );
-    }
-    if (!hasAccessSession(request, sessionSecret)) {
-      return jsonError(
-        "UNAUTHORIZED",
-        "Unlock the sandbox before continuing",
-        401,
-      );
-    }
-    if (request.headers.get("origin") !== new URL(request.url).origin) {
-      return jsonError("INVALID_ORIGIN", "Request origin is not allowed", 403);
-    }
-
-    const rate = consumeRateLimit(`sandbox:${getClientAddress(request)}`, {
-      limit: 3,
-      windowMs: 10 * 60 * 1000,
-    });
-    if (!rate.allowed) {
-      return Response.json(
-        {
-          error: {
-            code: "RATE_LIMITED",
-            message: "Too many sandbox requests. Try later.",
-          },
-        },
-        {
-          status: 429,
-          headers: {
-            "cache-control": "no-store",
-            "retry-after": String(rate.retryAfter),
-          },
-        },
-      );
-    }
-
-    const token = process.env.OPENLABS_TOKEN?.trim();
-    if (!token) {
-      return jsonError(
-        "CONFIGURATION_ERROR",
-        "The OpenLabs token is not configured on the server",
-        500,
-      );
+    const access = authorizeSandboxRequest(request);
+    if ("response" in access) {
+      return access.response;
     }
 
     try {
-      const preview = await prepareSandbox(token);
+      const preview = await prepareSandbox(access.token, () => {
+        const key = `sandbox-start:${getClientAddress(request)}`;
+        const rate = consumeRateLimit(key, {
+          limit: 3,
+          windowMs: 10 * 60 * 1000,
+        });
+        if (!rate.allowed) {
+          throw new SandboxRateLimitError(rate.retryAfter);
+        }
+        return () => releaseRateLimit(key, rate.resetAt);
+      });
       if (!isValidPreview(preview)) {
-        return jsonError(
+        return sandboxErrorResponse(
           "UPSTREAM_ERROR",
           "OpenLabs returned an invalid preview",
           502,
@@ -133,9 +91,26 @@ export default {
       );
     } catch (error) {
       if (error instanceof OpenLabsError) {
-        return jsonError(error.code, error.message, error.status);
+        return sandboxErrorResponse(error.code, error.message, error.status);
       }
-      return jsonError(
+      if (error instanceof SandboxRateLimitError) {
+        return Response.json(
+          {
+            error: {
+              code: "RATE_LIMITED",
+              message: error.message,
+            },
+          },
+          {
+            status: 429,
+            headers: {
+              "cache-control": "no-store",
+              "retry-after": String(error.retryAfter),
+            },
+          },
+        );
+      }
+      return sandboxErrorResponse(
         "UPSTREAM_ERROR",
         "The OpenLabs sandbox could not be prepared",
         502,
