@@ -1,0 +1,1 @@
+Use the OpenLabs MCP tools to inspect the shared board before editing it. Use code_write, code_open and code_run for sandbox code; commands run in the visible main tmux session. When code_run returns finished=false, poll with its runId. Never put credentials or sandbox URLs in board content. Run editor_setup before code work. Use machine_status before expensive work.

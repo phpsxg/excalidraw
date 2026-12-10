@@ -153,6 +153,7 @@ import { AppSidebar } from "./components/AppSidebar";
 import { AppThemeToggle } from "./components/AppThemeToggle";
 import { OpenLabsVSCodeEmbed } from "./components/OpenLabsVSCode/OpenLabsVSCodeEmbed";
 import { isOpenLabsVSCodeElement } from "./components/OpenLabsVSCode/constants";
+import { BoardAgent } from "./components/BoardAgent";
 import { OpenLabsSandboxManager } from "./components/OpenLabsSandboxManager";
 
 import type { CollabAPI } from "./collab/Collab";
@@ -387,6 +388,7 @@ const initializeScene = async (opts: {
 
 const ExcalidrawWrapper = () => {
   const excalidrawAPI = useExcalidrawAPI();
+  const [boardReady, setBoardReady] = useState(false);
 
   const [errorMessage, setErrorMessage] = useState("");
   const isCollabDisabled = isRunningInIframe();
@@ -740,6 +742,9 @@ const ExcalidrawWrapper = () => {
     appState: AppState,
     files: BinaryFiles,
   ) => {
+    if (!boardReady && !appState.isLoading) {
+      setBoardReady(true);
+    }
     if (collabAPI?.isCollaborating()) {
       collabAPI.syncElements(elements);
     }
@@ -1096,6 +1101,7 @@ const ExcalidrawWrapper = () => {
             </OverwriteConfirmDialog.Action>
           )}
         </OverwriteConfirmDialog>
+        {excalidrawAPI && <BoardAgent api={excalidrawAPI} ready={boardReady} />}
         <AppFooter onChange={() => excalidrawAPI?.refresh()} />
         {excalidrawAPI && <AIComponents excalidrawAPI={excalidrawAPI} />}
 

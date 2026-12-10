@@ -1,0 +1,20 @@
+{
+  "name": "openlabs-board",
+  "version": "0.2.0",
+  "description": "Read and edit the shared OpenLabs board and sandbox",
+  "userConfig": {
+    "mcp_url": {
+      "type": "string",
+      "title": "MCP URL",
+      "description": "Your deployed HTTPS /api/mcp endpoint",
+      "required": true
+    },
+    "mcp_key": {
+      "type": "string",
+      "title": "MCP key",
+      "description": "Server MCP_KEY bearer credential",
+      "sensitive": true,
+      "required": true
+    }
+  }
+}

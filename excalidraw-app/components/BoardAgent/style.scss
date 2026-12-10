@@ -1,0 +1,69 @@
+.board-agent {
+  position: absolute;
+  right: 18px;
+  top: 76px;
+  width: 300px;
+  max-height: 75vh;
+  overflow: auto;
+  z-index: 5;
+  padding: 14px;
+  border: 1px solid #ddd;
+  border-radius: 12px;
+  background: var(--island-bg-color, #fff);
+  color: var(--text-primary-color, #222);
+  box-shadow: 0 3px 16px #0002;
+  font: 14px sans-serif;
+  .board-messages {
+    max-height: 32vh;
+    overflow: auto;
+    white-space: pre-wrap;
+  }
+  label {
+    display: block;
+    margin: 10px 0;
+  }
+  input,
+  textarea,
+  select {
+    box-sizing: border-box;
+    width: 100%;
+    margin-top: 5px;
+    padding: 8px;
+  }
+  textarea {
+    min-height: 74px;
+    resize: vertical;
+  }
+  button {
+    margin: 6px 4px 6px 0;
+    padding: 7px 12px;
+    cursor: pointer;
+  }
+  summary {
+    cursor: pointer;
+    font-weight: bold;
+  }
+  article {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    border: 1px solid #ddd;
+    padding: 12px;
+    margin-top: 10px;
+    border-radius: 8px;
+  }
+  small {
+    overflow-wrap: anywhere;
+  }
+}
+@media (max-width: 700px) {
+  .board-agent {
+    right: 8px;
+    top: auto;
+    bottom: 66px;
+    width: min(330px, calc(100vw - 46px));
+    max-height: 48vh;
+    .board-messages {
+      max-height: 17vh;
+    }
+  }
+}

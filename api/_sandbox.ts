@@ -39,7 +39,9 @@ export const sandboxRateLimitResponse = (
   );
 };
 
-export const authorizeSandboxRequest = (request: Request) => {
+export const authorizeSandboxRequest = (
+  request: Request,
+): { response: Response } | { token: string } => {
   const sessionSecret = process.env.APP_SESSION_SECRET?.trim();
   if (!sessionSecret || sessionSecret.length < 32) {
     return {

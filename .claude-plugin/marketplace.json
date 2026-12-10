@@ -1,0 +1,1 @@
+{ "name": "openlabs-builder", "owner": { "name": "OpenLabs" }, "plugins": [{ "name": "openlabs-board", "source": "./plugin", "description": "Shared Excalidraw board and sandbox tools" }] }

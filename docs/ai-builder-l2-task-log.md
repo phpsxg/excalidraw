@@ -1,0 +1,43 @@
+# AI Builder Lesson 2 任务记录
+
+## 起点与目标
+
+2026-12-09，仓库 https://github.com/phpsxg/excalidraw ，分支 ai-builder-l1，起点 3d17c9b，工作区初始干净。上级 D:\AI\openlabs 不是 Git 仓库。Lesson 1 已有可重连 VS Code、访问保护、沙箱状态/停止与主题；线上手动验收未证实完成。本课作业来源为用户附件 AI-Builder-L2-Project-Brief.pdf。OpenLabs 课程目录检索未找到对应条目，因此以附件和仓库记录为依据。
+
+目标是七项验收：MCP+聊天、三客户端与同学安装、文件写入并打开、终端可见运行、五会话手机实验、CPU hook+夜间日报、字体双 Agent 协作。设计和实施计划见同目录 superpowers 下 2026-12-09 文件。
+
+## 实现与决策
+
+- 新增带 Bearer 鉴权的 JSON-RPC MCP HTTP 入口；Upstash CAS 保存语义白板，服务端 document/grid/flow 排版。审计预写成功后才执行工具。
+- 浏览器沿用 L1 签名访问会话，轮询主白板，仅替换 mcp\_ 元素。聊天密码另验，服务端调用模型与同一 MCP，最多 12 轮、24 次工具调用。
+- 云端写入检查相对路径与软链接；共享 tmux main 终端 tee 日志、退出码与 runId；运行前测 cgroup CPU，忙时拒绝。
+- 提供五种手机布局入口、三块固定样例和可复现截图脚本。确定性四组可本地运行；Jev 按内容哈希缓存 score 判断，不可用时明确拒绝。
+- 字体服务器发一次性十分钟二进制上传令牌，原子分配稳定编号和不可变版本。当前 Excalidraw 字体系统已有 provider 接口，浏览器使用 com.openlabs.board:<name> 稳定标识，数字 code 保留在发布注册表。
+- Claude 插件市场配置、Codex/Kimi 安装说明和北京时间 23:00 GitHub Actions 日报。共享日志保留最近一万条事件，日报明确声明有界采样，不能用于完整审计保证。
+- 新增 tsconfig.api.json 将原本未覆盖的 API 也纳入类型检查；修正 L1 authorizeSandboxRequest 返回联合类型推断。
+
+## 验证记录
+
+- 最后审查后：API 与 BoardAgent 共 14 文件、80 测试通过；字体发布幂等性 Node 测试 2 项通过。
+- 全量回归：178 文件通过，3,057 测试通过，47 跳过，1 个既有 todo；之后对最终审查修复重新运行上述聚焦回归。
+- 最终前端/API TypeScript、改动范围 ESLint 零警告、git diff --check 均通过；生产构建再次通过。
+- 最终审查修正：审计使用独立上海日期桶保留八天，浏览器轮询不计为 MCP 调用；轮询串行并拒绝旧 revision；字体发布重跑不再查错历史版本，且收发均使用 inbox.md。
+
+- 首轮 L1+L2 聚焦回归：17 文件、108 测试通过；之后继续加入回归用例。
+- 前端 TypeScript、API TypeScript 通过。
+- yarn build 通过，生成 excalidraw-app/build/index.html；存在上游大 chunk、Browserslist 数据陈旧、Assistant 字体路径及 sourcemap 警告。
+- 375px 四策略 × 三板共 12 张截图，水平溢出检查全部 false；截图和机器结果在 phone-lab/。
+- 两个原始 WOFF2 版本通过 fontTools cmap 检查，覆盖 A–Z/a–z/0–9。
+- 没有使用本地模拟测试声称生产环境或课程七项验收已通过。
+
+## 部署与手动验收
+
+1. Vercel 设置现有 OPENLABS_TOKEN、APP_ACCESS_CODE、APP_SESSION_SECRET；新增配置参照根目录 .env.lesson2.example。Upstash REST URL/TOKEN 必需，MCP_KEY 随机长密钥，BOARD_MCP_URL 填实际 HTTPS /api/mcp。CHAT_API_URL 是完整 chat/completions 地址；CHAT_PASSWORD、CHAT_API_KEY、CHAT_MODEL 留在服务端。TYPESAFE_API_KEY 供 Jev 使用。
+2. 部署后先用 APP_ACCESS_CODE 解锁沙箱，再打开 VS Code；验证 MCP 无密钥 401，聊天密码错误 401，手绘内容保留，聊天写板并排版。
+3. 用 editor_setup 配置 tmux，code_write 写 fib.py，code_open 打开，code_run 运行；确认 VS Code 可见输出与 MCP 返回值一致。超时用 runId 继续查询。CPU 忙/指标不可用时必须拒绝。中断后遗留 active 标记需在终端确认进程已停止后手动清理 .openlabs-runs/active，勿自动接管运行中的命令。
+4. 按 plugin/README.md 连接 Claude Code、Codex、Kimi；请同学在其电脑安装并保存 board_read 截图。
+5. GitHub 设置 MCP_URL/MCP_KEY secrets，把 workflow 放默认分支并启用 Actions；手动触发并保存成功链接和 reports 日报提交。代码准备好不代表 Actions 已运行。
+6. 按 phone-lab/README.md 进行五个独立并行会话和 Jev 实测，提交未编辑 notes.txt。现有四策略截图不替代该协作要求。
+7. fontlab 目录已有字体脚本和版本；配置 MCP_URL/MCP_KEY 后让独立发布 Agent 运行 publish.mjs，生成真实 inbox，再由字体 Agent 下一轮读取并 ack，保存白板更新前后截图；重复发布应无新上传、无新消息。
+
+尚未完成的外部证据：线上地址与真实沙箱验收、三客户端及同学安装截图、五独立会话互学记录和 Jev 截图、Actions 成功链接及提交日报、双 Agent 真实上线与回应记录。当前环境未提供对应账户配置；不能标成整课验收完成。

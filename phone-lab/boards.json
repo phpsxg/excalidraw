@@ -1,0 +1,32 @@
+[
+  {
+    "id": "article",
+    "items": [
+      { "id": "title", "type": "heading", "text": "Agent：目标、观察与行动" },
+      { "id": "intro", "type": "text", "text": "一个 Agent 围绕目标观察环境，选择工具并行动。每一步都应检查结果，发现错误时回到观察阶段，而不是盲目重复。" },
+      { "id": "observe", "type": "box", "text": "观察：读取当前环境" },
+      { "id": "act", "type": "box", "text": "行动：执行一个工具" },
+      { "id": "edge", "type": "arrow", "from": "observe", "to": "act", "text": "根据状态决定" },
+      { "id": "loop", "type": "arrow", "from": "act", "to": "observe", "text": "检查输出后再次观察" }
+    ]
+  },
+  {
+    "id": "code",
+    "items": [
+      { "id": "title", "type": "heading", "text": "Fibonacci walkthrough" },
+      { "id": "explain", "type": "text", "text": "Keep two consecutive numbers. Update both at once, repeat n times, then return the first." },
+      { "id": "src", "type": "code", "text": "def fib(n):\n    a, b = 0, 1\n    for _ in range(n):\n        a, b = b, a + b\n    return a\nprint(fib(10))" },
+      { "id": "output", "type": "note", "text": "Expected output: 55" }
+    ]
+  },
+  {
+    "id": "brainstorm",
+    "items": [
+      { "id": "title", "type": "heading", "text": "让课程白板在手机上更好读" },
+      { "id": "a", "type": "note", "text": "卡片阅读：保留标题与正文，避免缩放画布。" },
+      { "id": "b", "type": "note", "text": "流程排序：按依赖呈现步骤，循环箭头改为明确的引用文字。" },
+      { "id": "c", "type": "note", "text": "重要性：核心结论优先，但保留所有细节供继续阅读。" },
+      { "id": "d", "type": "note", "text": "Jev：用类型化判断决定内容顺序，缓存同一版本结果。" }
+    ]
+  }
+]

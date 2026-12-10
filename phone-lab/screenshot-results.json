@@ -1,0 +1,67 @@
+{
+  "at": "2026-12-09T15:52:24.828Z",
+  "width": 375,
+  "results": [
+    {
+      "strategy": "baseline",
+      "board": "article",
+      "horizontalOverflow": false
+    },
+    {
+      "strategy": "baseline",
+      "board": "code",
+      "horizontalOverflow": false
+    },
+    {
+      "strategy": "baseline",
+      "board": "brainstorm",
+      "horizontalOverflow": false
+    },
+    {
+      "strategy": "cards",
+      "board": "article",
+      "horizontalOverflow": false
+    },
+    {
+      "strategy": "cards",
+      "board": "code",
+      "horizontalOverflow": false
+    },
+    {
+      "strategy": "cards",
+      "board": "brainstorm",
+      "horizontalOverflow": false
+    },
+    {
+      "strategy": "flow",
+      "board": "article",
+      "horizontalOverflow": false
+    },
+    {
+      "strategy": "flow",
+      "board": "code",
+      "horizontalOverflow": false
+    },
+    {
+      "strategy": "flow",
+      "board": "brainstorm",
+      "horizontalOverflow": false
+    },
+    {
+      "strategy": "priority",
+      "board": "article",
+      "horizontalOverflow": false
+    },
+    {
+      "strategy": "priority",
+      "board": "code",
+      "horizontalOverflow": false
+    },
+    {
+      "strategy": "priority",
+      "board": "brainstorm",
+      "horizontalOverflow": false
+    }
+  ],
+  "jev": "Not run: requires live TYPESAFE_API_KEY; no synthetic Jev judgments substituted."
+}
