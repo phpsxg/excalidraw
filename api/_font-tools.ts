@@ -1,6 +1,6 @@
 import { randomBytes, createHash } from "node:crypto";
 
-import { redis } from "./_board-core";
+import { redis } from "./_board-core.js";
 
 export function validateFontName(value: unknown): asserts value is string {
   if (

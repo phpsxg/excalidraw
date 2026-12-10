@@ -33,3 +33,26 @@ test("Vercel deploys only handlers within the Hobby function limit", async () =>
   }
   assert.equal(endpoints.length, 9);
 });
+
+test("Node ESM server imports include emitted JavaScript extensions", async () => {
+  const paths = await readdir(new URL("../api/", import.meta.url), {
+    recursive: true,
+  });
+  for (const path of paths.filter(
+    (path) => path.endsWith(".ts") && !path.endsWith(".test.ts"),
+  )) {
+    const source = await readFile(
+      new URL(`../api/${path.replaceAll("\\", "/")}`, import.meta.url),
+      "utf8",
+    );
+    for (const match of source.matchAll(
+      /(?:from\s+|import\s*\()['"](\.\.?\/[^'"]+)['"]/g,
+    )) {
+      assert.match(
+        match[1],
+        /\.js$/,
+        `${path} has an extensionless Node ESM import: ${match[1]}`,
+      );
+    }
+  }
+});
