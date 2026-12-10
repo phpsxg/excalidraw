@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 
-import { createOpenLabsClient } from "./_openlabs";
+import { createOpenLabsClient } from "./_openlabs.js";
 
 const ROOT = "/tmp/openlabs-workspace";
 const b64 = (value: string) => Buffer.from(value).toString("base64");
