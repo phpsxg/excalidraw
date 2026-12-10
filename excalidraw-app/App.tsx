@@ -148,7 +148,6 @@ import { fontProviders } from "./data/googleFonts";
 
 import "./index.scss";
 
-import { ExcalidrawPlusPromoBanner } from "./components/ExcalidrawPlusPromoBanner";
 import { AppSidebar } from "./components/AppSidebar";
 import { AppThemeToggle } from "./components/AppThemeToggle";
 import { OpenLabsVSCodeEmbed } from "./components/OpenLabsVSCode/OpenLabsVSCodeEmbed";
@@ -1037,13 +1036,6 @@ const ExcalidrawWrapper = () => {
               <AppThemeToggle theme={editorTheme} onChange={setAppTheme} />
               {!isMobile && collabAPI && isCollabAvailable && (
                 <>
-                  {excalidrawAPI?.getEditorInterface().formFactor ===
-                    "desktop" && (
-                    <ExcalidrawPlusPromoBanner
-                      isSignedIn={isExcalidrawPlusSignedUser}
-                    />
-                  )}
-
                   {collabError.message && (
                     <CollabError collabError={collabError} />
                   )}

@@ -11,6 +11,7 @@ import { boardSkeletons, preserveManual } from "./scene";
 import "./style.scss";
 import { useBoardFonts } from "./fonts";
 import { serializePoll } from "./poll";
+import { chatErrorMessage } from "./errors";
 function FontSync({
   node,
   api,
@@ -211,7 +212,7 @@ export function BoardAgent({
         throw new Error(
           data.error === "Invalid chat password"
             ? "对话密码不正确，请重新输入。"
-            : "对话暂时不可用，请重试。您的问题已保留。",
+            : chatErrorMessage(data, response.status),
         );
       }
       setInput("");
@@ -309,7 +310,9 @@ export function BoardAgent({
                   {unlocking ? "正在解锁…" : "解锁白板"}
                 </button>
               </form>
-              <small>使用与 VS Code 相同的白板访问码，仅用于验证访问权限。</small>
+              <small>
+                使用与 VS Code 相同的白板访问码，仅用于验证访问权限。
+              </small>
             </div>
           ) : (
             <>

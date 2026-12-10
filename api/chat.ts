@@ -10,6 +10,77 @@ const reply = (error: string, status: number) =>
     { error },
     { status, headers: { "cache-control": "no-store" } },
   );
+type Stage = "MCP" | "MODEL" | "CHAT";
+class ChatFailure extends Error {
+  constructor(
+    public code: string,
+    public stage: Stage,
+    public upstreamStatus?: number,
+  ) {
+    super(code);
+  }
+}
+const diagnostic = (failure: ChatFailure) => {
+  console.error("Chat request failed", {
+    code: failure.code,
+    stage: failure.stage,
+    ...(failure.upstreamStatus
+      ? { upstreamStatus: failure.upstreamStatus }
+      : {}),
+  });
+  return Response.json(
+    {
+      error: "Chat service unavailable; please retry",
+      code: failure.code,
+      ...(failure.upstreamStatus
+        ? { upstreamStatus: failure.upstreamStatus }
+        : {}),
+    },
+    {
+      status:
+        failure.code === "CHAT_NOT_CONFIGURED"
+          ? 503
+          : failure.code === "CHAT_TIMEOUT"
+          ? 504
+          : 502,
+      headers: { "cache-control": "no-store" },
+    },
+  );
+};
+const secureUrl = (value: string) => {
+  try {
+    const url = new URL(value);
+    return (
+      url.protocol === "https:" && !url.username && !url.password && !url.hash
+    );
+  } catch {
+    return false;
+  }
+};
+async function upstream(
+  url: string,
+  init: RequestInit,
+  stage: "MCP" | "MODEL",
+) {
+  let response: Response;
+  try {
+    response = await fetch(url, init);
+  } catch {
+    throw new ChatFailure(
+      init.signal?.aborted ? "CHAT_TIMEOUT" : `${stage}_NETWORK`,
+      stage,
+    );
+  }
+  if (!response.ok) {
+    void response.body?.cancel().catch(() => {});
+    throw new ChatFailure(
+      `${stage}_HTTP_${response.status}`,
+      stage,
+      response.status,
+    );
+  }
+  return response;
+}
 async function limitedText(source: Request | Response, max: number) {
   const reader = source.body?.getReader();
   if (!reader) {
@@ -36,25 +107,42 @@ async function limitedText(source: Request | Response, max: number) {
     reader.releaseLock();
   }
 }
-async function json(response: Response) {
-  if (!response.ok) {
-    throw new Error("upstream");
-  }
-  const text = await limitedText(response, 2_000_000);
-  if (text.length > 2_000_000) {
-    throw new Error("size");
-  }
-  if (response.headers.get("content-type")?.includes("text/event-stream")) {
-    const entries = text.split(/\r?\n/).filter((x) => x.startsWith("data:"));
-    for (const entry of entries.reverse()) {
-      const value = JSON.parse(entry.slice(5));
-      if (value.result || value.error) {
-        return value;
-      }
+async function json(response: Response, stage: "MCP" | "MODEL") {
+  try {
+    const text = await limitedText(response, 2_000_000);
+    if (text.length > 2_000_000) {
+      throw new Error("size");
     }
-    throw new Error("stream");
+    if (response.headers.get("content-type")?.includes("text/event-stream")) {
+      const entries = text
+        .split(/\r?\n\r?\n/)
+        .map((event) =>
+          event
+            .split(/\r?\n/)
+            .filter((line) => line.startsWith("data:"))
+            .map((line) => line.slice(5).trimStart())
+            .join("\n"),
+        )
+        .filter(Boolean);
+      for (const entry of entries.reverse()) {
+        if (entry === "[DONE]") {
+          continue;
+        }
+        const value = JSON.parse(entry);
+        if (
+          stage === "MCP"
+            ? value?.result || value?.error
+            : value?.choices || value?.error
+        ) {
+          return value;
+        }
+      }
+      throw new Error("stream");
+    }
+    return JSON.parse(text);
+  } catch {
+    throw new ChatFailure(`${stage}_INVALID_RESPONSE`, stage);
   }
-  return JSON.parse(text);
 }
 export default {
   async fetch(request: Request) {
@@ -66,7 +154,7 @@ export default {
     }
     const password = process.env.CHAT_PASSWORD || "";
     if (!password) {
-      return reply("Chat is not configured", 503);
+      return diagnostic(new ChatFailure("CHAT_NOT_CONFIGURED", "CHAT"));
     }
     if (
       !consumeRateLimit(`chat:${getClientAddress(request)}`, {
@@ -83,6 +171,9 @@ export default {
         return reply("Request too large", 413);
       }
       body = JSON.parse(raw);
+      if (!body || typeof body !== "object" || Array.isArray(body)) {
+        return reply("Invalid JSON", 400);
+      }
     } catch {
       return reply("Invalid JSON", 400);
     }
@@ -118,17 +209,59 @@ export default {
       !CHAT_API_KEY ||
       !CHAT_MODEL ||
       !BOARD_MCP_URL ||
-      !MCP_KEY
+      !MCP_KEY ||
+      !secureUrl(CHAT_API_URL) ||
+      !secureUrl(BOARD_MCP_URL)
     ) {
-      return reply("Chat is not configured", 503);
+      return diagnostic(new ChatFailure("CHAT_NOT_CONFIGURED", "CHAT"));
     }
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 90_000);
+    let stage: "MCP" | "MODEL" = "MCP";
     try {
       let session = "";
       let id = 0;
       const rpc = async (method: string, params: unknown) => {
-        const response = await fetch(BOARD_MCP_URL, {
+        stage = "MCP";
+        const response = await upstream(
+          BOARD_MCP_URL,
+          {
+            method: "POST",
+            signal: controller.signal,
+            headers: {
+              "content-type": "application/json",
+              accept: "application/json, text/event-stream",
+              authorization: `Bearer ${MCP_KEY}`,
+              ...(session ? { "mcp-session-id": session } : {}),
+            },
+            body: JSON.stringify({ jsonrpc: "2.0", id: ++id, method, params }),
+          },
+          "MCP",
+        );
+        session = response.headers.get("mcp-session-id") || session;
+        const value = await json(response, "MCP");
+        if (
+          !value ||
+          typeof value !== "object" ||
+          value.error ||
+          !value.result ||
+          typeof value.result !== "object"
+        ) {
+          throw new ChatFailure("MCP_PROTOCOL", "MCP");
+        }
+        return value.result;
+      };
+      const initialized = await rpc("initialize", {
+        protocolVersion: "2024-11-05",
+        capabilities: {},
+        clientInfo: { name: "board-chat", version: "1" },
+      });
+      if (typeof initialized.protocolVersion !== "string") {
+        throw new ChatFailure("MCP_PROTOCOL", "MCP");
+      }
+      await upstream(
+        BOARD_MCP_URL,
+        {
           method: "POST",
           signal: controller.signal,
           headers: {
@@ -137,35 +270,25 @@ export default {
             authorization: `Bearer ${MCP_KEY}`,
             ...(session ? { "mcp-session-id": session } : {}),
           },
-          body: JSON.stringify({ jsonrpc: "2.0", id: ++id, method, params }),
-        });
-        session = response.headers.get("mcp-session-id") || session;
-        const value = await json(response);
-        if (value.error) {
-          throw new Error("mcp");
-        }
-        return value.result;
-      };
-      await rpc("initialize", {
-        protocolVersion: "2024-11-05",
-        capabilities: {},
-        clientInfo: { name: "board-chat", version: "1" },
-      });
-      await fetch(BOARD_MCP_URL, {
-        method: "POST",
-        signal: controller.signal,
-        headers: {
-          "content-type": "application/json",
-          accept: "application/json, text/event-stream",
-          authorization: `Bearer ${MCP_KEY}`,
-          ...(session ? { "mcp-session-id": session } : {}),
+          body: JSON.stringify({
+            jsonrpc: "2.0",
+            method: "notifications/initialized",
+          }),
         },
-        body: JSON.stringify({
-          jsonrpc: "2.0",
-          method: "notifications/initialized",
-        }),
-      });
+        "MCP",
+      );
       const listed = await rpc("tools/list", {});
+      if (
+        !Array.isArray(listed.tools) ||
+        !listed.tools.every(
+          (tool: any) =>
+            tool &&
+            typeof tool.name === "string" &&
+            tool.inputSchema?.type === "object",
+        )
+      ) {
+        throw new ChatFailure("MCP_PROTOCOL", "MCP");
+      }
       const available = new Map<string, any>(
         (listed.tools || []).map((tool: any) => [tool.name, tool]),
       );
@@ -187,27 +310,41 @@ export default {
       ];
       const calledTools: string[] = [];
       for (let turn = 0; turn < 12; turn++) {
+        stage = "MODEL";
         const value = await json(
-          await fetch(CHAT_API_URL, {
-            method: "POST",
-            signal: controller.signal,
-            headers: {
-              "content-type": "application/json",
-              authorization: `Bearer ${CHAT_API_KEY}`,
+          await upstream(
+            CHAT_API_URL,
+            {
+              method: "POST",
+              signal: controller.signal,
+              headers: {
+                "content-type": "application/json",
+                authorization: `Bearer ${CHAT_API_KEY}`,
+              },
+              body: JSON.stringify({
+                model: CHAT_MODEL,
+                messages,
+                tools,
+                stream: false,
+              }),
             },
-            body: JSON.stringify({
-              model: CHAT_MODEL,
-              messages,
-              tools,
-              stream: false,
-            }),
-          }),
+            "MODEL",
+          ),
+          "MODEL",
         );
         const message = value.choices?.[0]?.message;
-        if (!message) {
-          throw new Error("model");
+        if (
+          !message ||
+          typeof message !== "object" ||
+          (message.tool_calls !== undefined &&
+            !Array.isArray(message.tool_calls))
+        ) {
+          throw new ChatFailure("MODEL_INVALID_RESPONSE", "MODEL");
         }
         if (!message.tool_calls?.length) {
+          if (typeof message.content !== "string") {
+            throw new ChatFailure("MODEL_INVALID_RESPONSE", "MODEL");
+          }
           return Response.json(
             {
               content:
@@ -221,11 +358,16 @@ export default {
           message.tool_calls.length > 12 ||
           calledTools.length + message.tool_calls.length > 24
         ) {
-          throw new Error("limit");
+          throw new ChatFailure("TOOL_LIMIT", "CHAT");
         }
         messages.push(message);
         for (const call of message.tool_calls) {
-          if (!available.has(call.function.name)) {
+          if (
+            !call?.function ||
+            typeof call.id !== "string" ||
+            typeof call.function.arguments !== "string" ||
+            !available.has(call.function.name)
+          ) {
             throw new Error("tool");
           }
           const args = JSON.parse(call.function.arguments);
@@ -247,9 +389,15 @@ export default {
           });
         }
       }
-      return reply("Tool limit reached; try a smaller request", 502);
-    } catch {
-      return reply("Chat service unavailable; please retry", 502);
+      throw new ChatFailure("TOOL_LIMIT", "CHAT");
+    } catch (failure) {
+      return diagnostic(
+        controller.signal.aborted
+          ? new ChatFailure("CHAT_TIMEOUT", "CHAT")
+          : failure instanceof ChatFailure
+          ? failure
+          : new ChatFailure(`${stage}_INVALID_RESPONSE`, stage),
+      );
     } finally {
       clearTimeout(timer);
     }
