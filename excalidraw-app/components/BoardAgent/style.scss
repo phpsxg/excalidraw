@@ -1,69 +1,437 @@
-.board-agent {
+.excalidraw.excalidraw--mobile .board-agent {
+  // The editor hides generic aside elements on mobile. Keep this app panel visible.
+  display: block;
+}
+
+.excalidraw .board-agent {
+  --ba-bg: #fff;
+  --ba-subtle: #f8f7fc;
+  --ba-text: #242333;
+  --ba-muted: #777586;
+  --ba-line: #eceaf3;
+  --ba-accent: #6960d4;
+  --ba-tint: #f0edff;
   position: absolute;
-  right: 18px;
   top: 76px;
-  width: 300px;
-  max-height: 75vh;
-  overflow: auto;
+  right: 16px;
   z-index: 5;
-  padding: 14px;
-  border: 1px solid #ddd;
-  border-radius: 12px;
-  background: var(--island-bg-color, #fff);
-  color: var(--text-primary-color, #222);
-  box-shadow: 0 3px 16px #0002;
-  font: 14px sans-serif;
-  .board-messages {
-    max-height: 32vh;
-    overflow: auto;
-    white-space: pre-wrap;
+  width: 350px;
+  max-width: calc(100% - 24px);
+  max-height: calc(100dvh - 150px);
+  overflow: hidden;
+  border: 1px solid var(--ba-line);
+  border-radius: 18px;
+  background: var(--ba-bg);
+  color: var(--ba-text);
+  box-shadow: 0 8px 36px #29234818;
+  font: 13px/1.55 -apple-system, BlinkMacSystemFont, "Segoe UI",
+    "Microsoft YaHei", sans-serif;
+  text-align: left;
+  &,
+  * {
+    box-sizing: border-box;
   }
-  label {
-    display: block;
-    margin: 10px 0;
+  h2,
+  h3,
+  p {
+    margin: 0;
+    padding: 0;
+  }
+  h3 {
+    font-size: 16px;
+    font-weight: 600;
+  }
+  button,
+  input,
+  textarea,
+  select {
+    font: inherit;
+    letter-spacing: normal;
+    line-height: 1.5;
+    color: var(--ba-text);
+    margin: 0;
+    border: 1px solid var(--ba-line);
+    border-radius: 8px;
+    background: var(--ba-bg);
+    box-shadow: none;
+  }
+  button {
+    cursor: pointer;
+    padding: 7px 12px;
+    height: auto;
+    min-height: 34px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    white-space: nowrap;
+    transition: background 0.15s;
+    &:hover:not(:disabled) {
+      background: var(--ba-tint);
+      border-color: #b9b3ef;
+    }
+    &:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
   }
   input,
   textarea,
   select {
-    box-sizing: border-box;
+    display: block;
     width: 100%;
-    margin-top: 5px;
-    padding: 8px;
+    padding: 9px 10px;
+    outline: none;
+    &:focus {
+      border-color: var(--ba-accent);
+      box-shadow: 0 0 0 3px #7366dc15;
+    }
   }
-  textarea {
-    min-height: 74px;
-    resize: vertical;
+  input::placeholder,
+  textarea::placeholder {
+    color: var(--ba-muted);
+    opacity: 0.8;
   }
-  button {
-    margin: 6px 4px 6px 0;
-    padding: 7px 12px;
-    cursor: pointer;
-  }
-  summary {
-    cursor: pointer;
-    font-weight: bold;
-  }
-  article {
-    white-space: pre-wrap;
-    overflow-wrap: anywhere;
-    border: 1px solid #ddd;
-    padding: 12px;
-    margin-top: 10px;
-    border-radius: 8px;
+  label {
+    display: block;
+    font-size: 12px;
+    font-weight: 600;
+    input {
+      margin-top: 6px;
+      font-weight: 400;
+    }
   }
   small {
+    display: block;
+    font-size: 11px;
+    line-height: 1.6;
+    color: var(--ba-muted);
+  }
+  .ba-header {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 17px 18px;
+    border-bottom: 1px solid var(--ba-line);
+    h2 {
+      font-size: 15px;
+      line-height: 1.4;
+      font-weight: 650;
+    }
+    div > span {
+      font-size: 9px;
+      letter-spacing: 1.4px;
+      color: var(--ba-muted);
+    }
+    .ba-icon {
+      margin-left: auto;
+      border: 0;
+      background: transparent;
+      color: var(--ba-muted);
+      font-size: 21px;
+      width: 30px;
+      min-height: 30px;
+      padding: 0;
+    }
+  }
+  .ba-mark {
+    width: 34px;
+    height: 34px;
+    display: grid;
+    place-items: center;
+    background: var(--ba-tint);
+    color: var(--ba-accent);
+    font-size: 25px;
+    border-radius: 10px;
+  }
+  .ba-body {
+    overflow: auto;
+    max-height: calc(100dvh - 225px);
+    padding: 0 16px;
+    scrollbar-width: thin;
+  }
+  .ba-session {
+    display: flex;
+    justify-content: space-between;
+    color: var(--ba-muted);
+    font-size: 10px;
+    letter-spacing: 0.3px;
+    padding: 13px 0;
+    span:first-child {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    i {
+      width: 6px;
+      height: 6px;
+      background: #50ab84;
+      border-radius: 50%;
+    }
+  }
+  .ba-password {
+    padding: 11px 12px;
+    border: 1px solid var(--ba-line);
+    border-radius: 10px;
+    background: var(--ba-subtle);
+    input {
+      padding: 7px 9px;
+    }
+    small {
+      margin-top: 6px;
+    }
+  }
+  .board-messages {
+    max-height: 260px;
+    min-height: 170px;
+    overflow: auto;
+    scrollbar-width: thin;
+    padding: 18px 0;
+  }
+  .ba-intro {
+    padding: 12px 2px 2px;
+    .ba-spark {
+      font-size: 28px;
+      color: var(--ba-accent);
+      display: block;
+      margin-bottom: 9px;
+    }
+    h3 {
+      font-size: 15px;
+    }
+    p {
+      color: var(--ba-muted);
+      font-size: 12px;
+      margin: 8px 0 17px;
+    }
+  }
+  .ba-suggestions {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    button {
+      justify-content: space-between;
+      width: 100%;
+      text-align: left;
+      font-size: 12px;
+      padding: 9px 11px;
+    }
+    span {
+      color: var(--ba-accent);
+    }
+  }
+  .ba-message {
+    margin-bottom: 14px;
+    > span {
+      display: block;
+      font-size: 10px;
+      color: var(--ba-muted);
+      margin: 0 4px 5px;
+    }
+    p {
+      padding: 11px 12px;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+      background: var(--ba-subtle);
+      border: 1px solid var(--ba-line);
+      border-radius: 2px 11px 11px;
+    }
+    &--user {
+      margin-left: 24px;
+      > span {
+        text-align: right;
+      }
+      p {
+        background: var(--ba-tint);
+        border-color: transparent;
+        border-radius: 11px 2px 11px 11px;
+      }
+    }
+  }
+  .ba-thinking {
+    color: var(--ba-accent);
+    font-size: 12px;
+    padding: 7px;
+  }
+  .ba-tools {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+    margin-bottom: 10px;
+    span {
+      font-size: 10px;
+      color: var(--ba-accent);
+      padding: 3px 7px;
+      border-radius: 5px;
+      background: var(--ba-tint);
+      overflow-wrap: anywhere;
+    }
+  }
+  .ba-composer {
+    border: 1px solid #c6bfee;
+    border-radius: 12px;
+    overflow: hidden;
+    background: var(--ba-bg);
+    textarea {
+      white-space: pre-wrap;
+      border: 0;
+      resize: vertical;
+      min-height: 78px;
+      max-height: 150px;
+      border-radius: 0;
+      padding: 12px;
+      font-size: 12px;
+      box-shadow: none;
+    }
+    > div {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 6px 8px 8px;
+      > span {
+        color: var(--ba-muted);
+        font-size: 10px;
+      }
+    }
+  }
+  button.ba-primary {
+    background: var(--ba-accent);
+    color: white;
+    border-color: var(--ba-accent);
+    &:hover:not(:disabled) {
+      background: #5d52c6;
+      border-color: #5d52c6;
+    }
+  }
+  .ba-phone {
+    border-top: 1px solid var(--ba-line);
+    margin-top: 16px;
+    padding-top: 13px;
+    summary {
+      font-size: 12px;
+      cursor: pointer;
+      span {
+        font-size: 10px;
+        color: var(--ba-muted);
+        margin-left: 9px;
+      }
+    }
+    article {
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+      padding: 12px;
+      margin-top: 9px;
+      background: var(--ba-subtle);
+      border: 1px solid var(--ba-line);
+      border-radius: 8px;
+    }
+    .ba-phone-controls {
+      display: flex;
+      gap: 8px;
+      margin-top: 10px;
+      select {
+        width: auto;
+        flex: 1;
+        min-width: 0;
+      }
+    }
+  }
+  .ba-lock {
+    padding: 26px 5px 14px;
+    .ba-lock-icon {
+      width: 48px;
+      height: 48px;
+      display: grid;
+      place-items: center;
+      border-radius: 14px;
+      background: var(--ba-tint);
+      color: var(--ba-accent);
+      font-size: 30px;
+      margin-bottom: 19px;
+    }
+    p {
+      color: var(--ba-muted);
+      font-size: 12px;
+      margin: 8px 0 22px;
+    }
+    button {
+      width: 100%;
+      margin: 13px 0 10px;
+    }
+    small {
+      text-align: center;
+    }
+  }
+  .ba-error {
+    background: #fff1f0;
+    color: #b13d43;
+    border: 1px solid #f1caca;
+    padding: 10px 12px;
+    border-radius: 8px;
+    margin-top: 12px;
+    font-size: 12px;
     overflow-wrap: anywhere;
+  }
+  footer {
+    text-align: center;
+    font-size: 10px;
+    color: var(--ba-muted);
+    padding: 15px 0 14px;
+  }
+  &--collapsed {
+    width: 205px;
+    .ba-header {
+      border-bottom: 0;
+      padding: 12px;
+    }
+  }
+}
+.theme--dark .board-agent,
+.excalidraw.theme--dark .board-agent {
+  --ba-bg: #262631;
+  --ba-subtle: #20202a;
+  --ba-text: #eeedf5;
+  --ba-muted: #a6a3b8;
+  --ba-line: #3b394b;
+  --ba-accent: #9b91ef;
+  --ba-tint: #363049;
+  box-shadow: 0 8px 36px #0004;
+  .ba-error {
+    background: #432b32;
+    color: #ffc2c6;
+    border-color: #66414a;
+  }
+  button.ba-primary {
+    color: #191625;
   }
 }
 @media (max-width: 700px) {
-  .board-agent {
-    right: 8px;
+  .excalidraw .board-agent {
     top: auto;
-    bottom: 66px;
-    width: min(330px, calc(100vw - 46px));
-    max-height: 48vh;
+    bottom: 72px;
+    right: 10px;
+    width: 350px;
+    max-width: calc(100vw - 20px);
+    max-height: calc(100dvh - 150px);
+    border-radius: 14px;
+    .ba-body {
+      max-height: calc(100dvh - 223px);
+    }
     .board-messages {
-      max-height: 17vh;
+      min-height: 100px;
+      max-height: 150px;
+    }
+    .ba-header {
+      padding: 12px 14px;
+    }
+    .ba-intro {
+      padding-top: 2px;
+    }
+    .ba-password {
+      padding: 8px 10px;
+    }
+    &--collapsed {
+      width: 205px;
     }
   }
 }

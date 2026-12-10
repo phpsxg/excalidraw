@@ -1,0 +1,85 @@
+import { render, screen, fireEvent } from "@testing-library/react";
+import { afterEach, expect, it, vi } from "vitest";
+
+import { BoardAgent } from "./index";
+vi.mock("@excalidraw/excalidraw", () => ({
+  convertToExcalidrawElements: vi.fn(() => []),
+  CaptureUpdateAction: { NEVER: "NEVER" },
+}));
+vi.mock("./fonts", () => ({ useBoardFonts: vi.fn() }));
+const api = {} as any;
+afterEach(() => {
+  vi.restoreAllMocks();
+});
+const setup = (chatError?: string) =>
+  vi.spyOn(globalThis, "fetch").mockImplementation(async (url, init) => {
+    if (String(url) === "/api/access") {
+      return Response.json(
+        init ? { authorized: true } : { error: "Access required" },
+        { status: init ? 200 : 401 },
+      );
+    }
+    if (String(url) === "/api/chat") {
+      return Response.json(
+        chatError ? { error: chatError } : { content: "你好", calledTools: [] },
+        { status: chatError ? 401 : 200 },
+      );
+    }
+    return Response.json({ items: [] });
+  });
+async function unlock() {
+  await screen.findByLabelText("白板访问码");
+  fireEvent.change(screen.getByLabelText("白板访问码"), {
+    target: { value: "secret-code" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "解锁白板" }));
+  await screen.findByLabelText("对话密码");
+}
+async function send() {
+  fireEvent.change(screen.getByLabelText("对话密码"), {
+    target: { value: "pass" },
+  });
+  fireEvent.change(screen.getByLabelText("向助教提问"), {
+    target: { value: "hello" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "发送" }));
+}
+it("locks until unlock, posts only accessCode and then chats", async () => {
+  const fetch = setup();
+  render(<BoardAgent api={api} ready={false} />);
+  await screen.findByLabelText("白板访问码");
+  expect(fetch.mock.calls.every(([u]) => u === "/api/access")).toBe(true);
+  await unlock();
+  await send();
+  await screen.findByText("你好");
+  expect(
+    fetch.mock.calls.find(
+      ([u, i]) => u === "/api/access" && i?.method === "POST",
+    )?.[1]?.body,
+  ).toBe(JSON.stringify({ accessCode: "secret-code" }));
+  expect(fetch.mock.calls.some(([u]) => String(u).includes("sandbox"))).toBe(
+    false,
+  );
+});
+it("locks an expired session and preserves unsent text", async () => {
+  setup("Access required");
+  render(<BoardAgent api={api} ready={false} />);
+  await unlock();
+  await send();
+  await screen.findByLabelText("白板访问码");
+  await unlock();
+  expect(
+    (screen.getByLabelText("向助教提问") as HTMLTextAreaElement).value,
+  ).toBe("hello");
+});
+it("keeps wrong chat password errors unlocked without duplicating messages", async () => {
+  setup("Invalid chat password");
+  render(<BoardAgent api={api} ready={false} />);
+  await unlock();
+  await send();
+  await screen.findByText("对话密码不正确，请重新输入。");
+  expect(screen.queryByLabelText("白板访问码")).toBeNull();
+  expect(
+    (screen.getByLabelText("向助教提问") as HTMLTextAreaElement).value,
+  ).toBe("hello");
+});

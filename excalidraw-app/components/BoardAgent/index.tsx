@@ -11,6 +11,16 @@ import { boardSkeletons, preserveManual } from "./scene";
 import "./style.scss";
 import { useBoardFonts } from "./fonts";
 import { serializePoll } from "./poll";
+function FontSync({
+  node,
+  api,
+}: {
+  node: React.RefObject<HTMLElement | null>;
+  api: ExcalidrawImperativeAPI;
+}) {
+  useBoardFonts(node, api);
+  return null;
+}
 type Message = { role: "user" | "assistant"; content: string };
 export function BoardAgent({
   api,
@@ -22,7 +32,12 @@ export function BoardAgent({
   const root = useRef<HTMLElement>(null);
   const signature = useRef("");
   const revision = useRef(-1);
-  useBoardFonts(root, api);
+  const [access, setAccess] = useState<"checking" | "locked" | "open">(
+    "checking",
+  );
+  const [accessCode, setAccessCode] = useState("");
+  const [collapsed, setCollapsed] = useState(false);
+  const [unlocking, setUnlocking] = useState(false);
   const [password, setPassword] = useState("");
   const [input, setInput] = useState("");
   const [messages, setMessages] = useState<Message[]>([]);
@@ -32,7 +47,57 @@ export function BoardAgent({
   const [strategy, setStrategy] = useState("cards");
   const [cards, setCards] = useState<Array<{ id: string; text?: string }>>([]);
   useEffect(() => {
-    if (!ready) {
+    let active = true;
+    void fetch("/api/access")
+      .then((response) => {
+        if (active) {
+          setAccess(response.ok ? "open" : "locked");
+          if (response.status !== 401 && !response.ok) {
+            setError("暂时无法验证访问权限，请重试。");
+          }
+        }
+      })
+      .catch(() => {
+        if (active) {
+          setAccess("locked");
+          setError("网络连接失败，请重试。");
+        }
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+  async function unlock() {
+    if (unlocking || !accessCode.trim()) {
+      return;
+    }
+    setUnlocking(true);
+    setError("");
+    try {
+      const response = await fetch("/api/access", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ accessCode: accessCode.trim() }),
+      });
+      if (!response.ok) {
+        throw new Error(
+          response.status === 401
+            ? "访问码不正确，请重新输入。"
+            : response.status === 429
+            ? "尝试次数较多，请稍后再试。"
+            : "暂时无法解锁，请稍后重试。",
+        );
+      }
+      setAccessCode("");
+      setAccess("open");
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "解锁失败，请重试。");
+    } finally {
+      setUnlocking(false);
+    }
+  }
+  useEffect(() => {
+    if (!ready || access !== "open") {
       return;
     }
     let stopped = false;
@@ -43,6 +108,10 @@ export function BoardAgent({
           signal: controller.signal,
         });
         if (!response.ok) {
+          if (response.status === 401) {
+            setAccess("locked");
+            setError("访问已过期，请重新解锁白板。");
+          }
           return;
         }
         const board = await response.json();
@@ -112,17 +181,15 @@ export function BoardAgent({
       controller.abort();
       view?.clearInterval(timer);
     };
-  }, [api, ready]);
+  }, [api, ready, access]);
   async function send() {
-    if (busy || !input.trim()) {
+    if (busy || access !== "open" || !password || !input.trim()) {
       return;
     }
     const history: Message[] = [
       ...messages,
       { role: "user", content: input.trim() },
     ];
-    setMessages(history);
-    setInput("");
     setBusy(true);
     setError("");
     try {
@@ -137,10 +204,17 @@ export function BoardAgent({
       });
       const data = await response.json();
       if (!response.ok) {
+        if (response.status === 401 && data.error !== "Invalid chat password") {
+          setAccess("locked");
+          throw new Error("访问已过期，请重新解锁白板。您的问题已保留。");
+        }
         throw new Error(
-          typeof data.error === "string" ? data.error : "对话失败",
+          data.error === "Invalid chat password"
+            ? "对话密码不正确，请重新输入。"
+            : "对话暂时不可用，请重试。您的问题已保留。",
         );
       }
+      setInput("");
       setMessages([...history, { role: "assistant", content: data.content }]);
       setTools(data.calledTools || []);
     } catch (e) {
@@ -150,6 +224,9 @@ export function BoardAgent({
     }
   }
   async function readPhone() {
+    if (access !== "open") {
+      return;
+    }
     setError("");
     try {
       const response = await fetch(
@@ -157,8 +234,13 @@ export function BoardAgent({
       );
       const data = await response.json();
       if (!response.ok) {
+        if (response.status === 401) {
+          setAccess("locked");
+        }
         throw new Error(
-          typeof data.error === "string" ? data.error : "阅读布局失败",
+          response.status === 401
+            ? "访问已过期，请重新解锁白板。"
+            : "阅读布局暂时不可用，请重试。",
         );
       }
       setCards(data.items || data.cards || data.plan || []);
@@ -167,64 +249,193 @@ export function BoardAgent({
     }
   }
   return (
-    <aside className="board-agent" ref={root} aria-label="白板 AI 助教">
-      <details open>
-        <summary>白板 AI 助教 · Lesson 2</summary>
-        <label>
-          对话密码
-          <input
-            type="password"
-            autoComplete="off"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-          />
-        </label>
-        <div className="board-messages" aria-live="polite">
-          {messages.map((m, i) => (
-            <p key={i}>
-              <strong>{m.role === "user" ? "你" : "助教"}</strong>
-              <br />
-              {m.content}
-            </p>
-          ))}
+    <aside
+      className={`board-agent${collapsed ? " board-agent--collapsed" : ""}`}
+      ref={root}
+      aria-label="白板 AI 助教"
+    >
+      {access === "open" && <FontSync node={root} api={api} />}
+      <header className="ba-header">
+        <span className="ba-mark" aria-hidden="true">
+          ✦
+        </span>
+        <div>
+          <h2>白板助教</h2>
+          <span>AI BUILDER · LESSON 02</span>
         </div>
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            void send();
-          }}
+        <button
+          type="button"
+          className="ba-icon"
+          aria-label={collapsed ? "展开助教" : "收起助教"}
+          aria-expanded={!collapsed}
+          onClick={() => setCollapsed(!collapsed)}
         >
-          <label>
-            向助教提问
-            <textarea
-              value={input}
-              onChange={(e) => setInput(e.target.value)}
-              maxLength={12000}
-            />
-          </label>
-          <button disabled={busy || !input.trim() || !password}>
-            {busy ? "思考中…" : "发送"}
-          </button>
-        </form>
-        {tools.length > 0 && <small>已调用：{tools.join(" → ")}</small>}
-        {error && <p role="alert">{error}</p>}
-        <details>
-          <summary>手机阅读</summary>
-          <select
-            aria-label="阅读策略"
-            value={strategy}
-            onChange={(e) => setStrategy(e.target.value)}
-          >
-            {["baseline", "cards", "flow", "priority", "jev"].map((x) => (
-              <option key={x}>{x}</option>
-            ))}
-          </select>
-          <button onClick={() => void readPhone()}>生成阅读布局</button>
-          {cards.map((c) => (
-            <article key={c.id}>{c.text}</article>
-          ))}
-        </details>
-      </details>
+          {collapsed ? "＋" : "−"}
+        </button>
+      </header>
+      {!collapsed && (
+        <div className="ba-body">
+          {access === "checking" ? (
+            <div className="ba-intro">
+              <p>正在验证访问权限…</p>
+            </div>
+          ) : access === "locked" ? (
+            <div className="ba-lock">
+              <div className="ba-lock-icon" aria-hidden="true">
+                ◇
+              </div>
+              <h3>解锁你的学习空间</h3>
+              <p>输入白板访问码，开始与助教一起整理思路。</p>
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  void unlock();
+                }}
+              >
+                <label>
+                  白板访问码
+                  <input
+                    type="password"
+                    autoComplete="off"
+                    value={accessCode}
+                    onChange={(e) => setAccessCode(e.target.value)}
+                    placeholder="输入访问码"
+                  />
+                </label>
+                <button
+                  className="ba-primary"
+                  disabled={unlocking || !accessCode.trim()}
+                >
+                  {unlocking ? "正在解锁…" : "解锁白板"}
+                </button>
+              </form>
+              <small>使用与 VS Code 相同的白板访问码，仅用于验证访问权限。</small>
+            </div>
+          ) : (
+            <>
+              <div className="ba-session">
+                <span>
+                  <i /> 白板已解锁
+                </span>
+                <span>main</span>
+              </div>
+              <div className="ba-password">
+                <label>
+                  对话密码
+                  <input
+                    type="password"
+                    autoComplete="off"
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    placeholder="输入对话密码"
+                  />
+                </label>
+                <small>
+                  用于调用 AI 服务，与白板访问码不同；仅在本次页面中使用。
+                </small>
+              </div>
+              <div className="board-messages" aria-live="polite">
+                {messages.length === 0 ? (
+                  <div className="ba-intro">
+                    <span className="ba-spark" aria-hidden="true">
+                      ✦
+                    </span>
+                    <h3>把想法，变成清晰的白板。</h3>
+                    <p>提问、画流程，或让助教帮你整理知识。</p>
+                    <div className="ba-suggestions">
+                      {["整理当前白板", "画一个学习流程"].map((text) => (
+                        <button
+                          type="button"
+                          key={text}
+                          onClick={() => setInput(text)}
+                        >
+                          {text}
+                          <span aria-hidden="true">↗</span>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                ) : (
+                  messages.map((m, i) => (
+                    <div className={`ba-message ba-message--${m.role}`} key={i}>
+                      <span>{m.role === "user" ? "你" : "白板助教"}</span>
+                      <p>{m.content}</p>
+                    </div>
+                  ))
+                )}
+                {busy && (
+                  <div className="ba-thinking" role="status">
+                    ✦ 助教正在思考…
+                  </div>
+                )}
+              </div>
+              {tools.length > 0 && (
+                <div className="ba-tools" aria-label="已调用工具">
+                  {tools.map((tool, i) => (
+                    <span key={i}>✓ {tool}</span>
+                  ))}
+                </div>
+              )}
+              <form
+                className="ba-composer"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  void send();
+                }}
+              >
+                <textarea
+                  aria-label="向助教提问"
+                  value={input}
+                  onChange={(e) => setInput(e.target.value)}
+                  maxLength={12000}
+                  placeholder="描述你的问题或想画的内容…"
+                  disabled={busy}
+                />
+                <div>
+                  <span>与白板一起思考</span>
+                  <button
+                    className="ba-primary"
+                    disabled={busy || !input.trim() || !password}
+                  >
+                    {busy ? "思考中…" : "发送"}
+                    <span aria-hidden="true"> ↑</span>
+                  </button>
+                </div>
+              </form>
+              <details className="ba-phone">
+                <summary>
+                  手机阅读<span>适合小屏的知识卡片</span>
+                </summary>
+                <div className="ba-phone-controls">
+                  <select
+                    aria-label="阅读策略"
+                    value={strategy}
+                    onChange={(e) => setStrategy(e.target.value)}
+                  >
+                    {["baseline", "cards", "flow", "priority", "jev"].map(
+                      (x) => (
+                        <option key={x}>{x}</option>
+                      ),
+                    )}
+                  </select>
+                  <button type="button" onClick={() => void readPhone()}>
+                    生成布局
+                  </button>
+                </div>
+                {cards.map((c) => (
+                  <article key={c.id}>{c.text}</article>
+                ))}
+              </details>
+            </>
+          )}
+          {error && (
+            <div className="ba-error" role="alert">
+              {error}
+            </div>
+          )}
+          <footer>让思路可见，让学习发生。</footer>
+        </div>
+      )}
     </aside>
   );
 }
