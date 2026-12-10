@@ -1,0 +1,2 @@
+# Colocated tests are not HTTP endpoints and must not become functions.
+/api/**/*.test.ts

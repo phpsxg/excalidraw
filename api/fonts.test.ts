@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 import fonts from "./fonts";
-import { redis } from "./board-core";
-vi.mock("./board-core", () => ({ redis: vi.fn() }));
+import { redis } from "./_board-core";
+vi.mock("./_board-core", () => ({ redis: vi.fn() }));
 const token = "a".repeat(64);
 const binary = () => {
   const bytes = new Uint8Array(64);

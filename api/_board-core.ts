@@ -364,11 +364,11 @@ export async function callTool(
       name === "machine_status"
     ) {
       result = await (
-        await import("./code-tools.js")
+        await import("./_code-tools.js")
       ).executeCodeTool(name, args);
     } else if (name.startsWith("font_")) {
       result = await (
-        await import("./font-tools.js")
+        await import("./_font-tools.js")
       ).executeFontTool(name, args);
     } else {
       result = await boardTool(name, args);

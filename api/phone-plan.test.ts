@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 
-import { phoneLayout } from "./phone-layout";
+import { phoneLayout } from "./_phone-layout";
 
 describe("phone reading layout", () => {
   it("wraps long CJK text inside 375px and converts edges to references", () => {

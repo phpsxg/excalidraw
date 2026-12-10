@@ -2,7 +2,7 @@ import { readFile, mkdir, writeFile } from "node:fs/promises";
 import ts from "typescript";
 import { chromium } from "playwright";
 const source = await readFile(
-  new URL("../api/phone-layout.ts", import.meta.url),
+  new URL("../api/_phone-layout.ts", import.meta.url),
   "utf8",
 );
 const js = ts.transpileModule(source, {

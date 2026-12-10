@@ -1,12 +1,12 @@
 import { createHash } from "node:crypto";
 
 import { hasAccessSession } from "./_access";
-import { redis } from "./board-core";
+import { redis } from "./_board-core";
 import {
   executeFontTool,
   validateFontBytes,
   validateFontName,
-} from "./font-tools";
+} from "./_font-tools";
 
 async function handler(request: Request) {
   const url = new URL(request.url);

@@ -1,6 +1,6 @@
 import { createHash, timingSafeEqual } from "node:crypto";
 
-import { callTool, tools } from "./board-core.js";
+import { callTool, tools } from "./_board-core.js";
 const headers = { "cache-control": "no-store" };
 const digest = (text: string) => createHash("sha256").update(text).digest();
 export default {
@@ -75,8 +75,8 @@ export default {
     } else if (message.method === "ping") {
       result = {};
     } else if (message.method === "tools/list") {
-      const { codeTools } = await import("./code-tools.js");
-      const { fontTools } = await import("./font-tools.js");
+      const { codeTools } = await import("./_code-tools.js");
+      const { fontTools } = await import("./_font-tools.js");
       result = { tools: [...tools, ...codeTools, ...fontTools] };
     } else if (message.method === "tools/call") {
       if (typeof message.params?.name !== "string") {

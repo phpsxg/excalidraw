@@ -1,5 +1,9 @@
 # AI Builder Lesson 2 任务记录
 
+## 2026-12-10 部署修复
+
+首次 Vercel 日志显示前端构建成功、在发布产物阶段失败。排查发现无框架 API 目录中有 23 个非下划线 TypeScript 入口，包含测试及四个辅助模块，超过 Hobby 的 12 个函数限制。新增 .vercelignore 排除 API 测试，四个辅助模块改用下划线前缀并同步所有导入。实际公开 handler 减为 9 个，API 路径不变。新增 Node 回归检查，修复前确认 23 入口失败、修复后 9 入口通过；生产发布结果另行核验。
+
 ## 起点与目标
 
 2026-12-09，仓库 https://github.com/phpsxg/excalidraw ，分支 ai-builder-l1，起点 3d17c9b，工作区初始干净。上级 D:\AI\openlabs 不是 Git 仓库。Lesson 1 已有可重连 VS Code、访问保护、沙箱状态/停止与主题；线上手动验收未证实完成。本课作业来源为用户附件 AI-Builder-L2-Project-Brief.pdf。OpenLabs 课程目录检索未找到对应条目，因此以附件和仓库记录为依据。

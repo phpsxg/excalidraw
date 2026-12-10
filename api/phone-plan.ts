@@ -1,8 +1,8 @@
 import { createHash } from "node:crypto";
 
 import { hasAccessSession } from "./_access";
-import { callTool, redis } from "./board-core";
-import { phoneLayout, type PhoneItem, type Strategy } from "./phone-layout";
+import { callTool, redis } from "./_board-core";
+import { phoneLayout, type PhoneItem, type Strategy } from "./_phone-layout";
 
 async function handler(request: Request) {
   if (!hasAccessSession(request)) {

@@ -1,7 +1,7 @@
 import { describe, it, expect, vi } from "vitest";
 
-import { validateFontBytes, validateFontName } from "./font-tools";
-vi.mock("./board-core", () => ({ redis: vi.fn() }));
+import { validateFontBytes, validateFontName } from "./_font-tools";
+vi.mock("./_board-core", () => ({ redis: vi.fn() }));
 describe("font uploads", () => {
   it("requires a bounded font binary with a recognized signature", () => {
     expect(() => validateFontBytes(Buffer.from("malicious"))).toThrow();

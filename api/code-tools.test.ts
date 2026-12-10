@@ -1,6 +1,6 @@
 import { afterEach, expect, it, vi } from "vitest";
 
-import { executeCodeTool } from "./code-tools";
+import { executeCodeTool } from "./_code-tools";
 
 afterEach(() => vi.unstubAllGlobals());
 it("rejects traversal before contacting the sandbox", async () => {

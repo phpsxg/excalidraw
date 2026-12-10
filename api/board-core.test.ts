@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { callTool, layoutItems, recordCall, redis, tools } from "./board-core";
+import { callTool, layoutItems, recordCall, redis, tools } from "./_board-core";
 
 afterEach(() => {
   vi.unstubAllEnvs();

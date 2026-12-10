@@ -1,5 +1,5 @@
 import { hasAccessSession } from "./_access.js";
-import { readBoard } from "./board-core.js";
+import { readBoard } from "./_board-core.js";
 export default {
   async fetch(request: Request) {
     const headers = { "cache-control": "no-store" };

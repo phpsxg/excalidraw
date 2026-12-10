@@ -1,9 +1,9 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 import phone from "./phone-plan";
-import { callTool, redis } from "./board-core";
+import { callTool, redis } from "./_board-core";
 import { createAccessSession } from "./_access";
-vi.mock("./board-core", () => ({ redis: vi.fn(), callTool: vi.fn() }));
+vi.mock("./_board-core", () => ({ redis: vi.fn(), callTool: vi.fn() }));
 const request = () =>
   new Request("https://test/api/phone-plan?boardId=test&strategy=jev", {
     headers: {
