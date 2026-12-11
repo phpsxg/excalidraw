@@ -7,6 +7,75 @@
   display: none;
 }
 
+.excalidraw .board-agent.board-agent--open {
+  display: flex;
+  flex-direction: column;
+  height: min(720px, calc(100dvh - 150px));
+  .ba-header {
+    flex: 0 0 auto;
+  }
+  .ba-body {
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 auto;
+    min-height: 0;
+    max-height: none;
+    overflow: hidden;
+  }
+  .ba-content-scroll {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow: auto;
+    scrollbar-width: thin;
+    padding-bottom: 10px;
+  }
+  .board-messages {
+    max-height: none;
+    min-height: 0;
+    overflow: visible;
+  }
+  .ba-composer {
+    flex: 0 0 auto;
+    background: var(--ba-bg);
+  }
+  .ba-composer textarea {
+    resize: none;
+    height: 78px;
+    min-height: 50px;
+    max-height: 100px;
+  }
+  .ba-phone {
+    flex: 0 0 auto;
+    max-height: 100px;
+    overflow: auto;
+    margin-top: 10px;
+    padding-top: 8px;
+  }
+  .ba-error {
+    flex: 0 0 auto;
+    max-height: 90px;
+    overflow: auto;
+  }
+  footer {
+    flex: 0 0 auto;
+    padding: 8px 0;
+  }
+}
+
+@media (max-height: 600px) {
+  .excalidraw .board-agent.board-agent--open {
+    .ba-composer textarea {
+      height: 50px;
+    }
+    footer {
+      display: none;
+    }
+    .ba-phone {
+      max-height: 50px;
+    }
+  }
+}
+
 .excalidraw .board-agent {
   --ba-bg: #fff;
   --ba-subtle: #f8f7fc;

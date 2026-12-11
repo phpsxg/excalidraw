@@ -35,6 +35,77 @@ const validRequest = () =>
     boardId: "main",
     messages: [{ role: "user", content: "PRIVATE_USER_CONTENT" }],
   });
+it.each(["CHAT_API_KEY", "CHAT_MODEL", "BOARD_MCP_URL", "MCP_KEY"])(
+  "names only the missing configuration field %s",
+  async (field) => {
+    configure();
+    vi.stubEnv(field, "   ");
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const data = await (await chat.fetch(validRequest())).json();
+    expect(data.missingFields).toEqual([field]);
+    expect(JSON.stringify(data)).not.toMatch(
+      /PRIVATE_|model\.test|board\.test/,
+    );
+  },
+);
+it("names invalid URL fields without their values", async () => {
+  configure();
+  vi.stubEnv("CHAT_API_URL", "http://PRIVATE_URL");
+  vi.spyOn(console, "error").mockImplementation(() => {});
+  const data = await (await chat.fetch(validRequest())).json();
+  expect(data.invalidFields).toEqual(["CHAT_API_URL"]);
+  expect(JSON.stringify(data)).not.toContain("PRIVATE_URL");
+});
+it("trims upstream settings while preserving exact password whitespace", async () => {
+  configure();
+  for (const field of [
+    "CHAT_API_URL",
+    "CHAT_API_KEY",
+    "CHAT_MODEL",
+    "BOARD_MCP_URL",
+    "MCP_KEY",
+  ]) {
+    vi.stubEnv(field, `  ${process.env[field]}  `);
+  }
+  vi.stubEnv("CHAT_PASSWORD", "  pass  ");
+  const fetch = vi
+    .spyOn(globalThis, "fetch")
+    .mockImplementation(async (url, init) => {
+      expect(String(url)).toBe(String(url).trim());
+      const authorization = (init?.headers as Record<string, string>)
+        .authorization;
+      expect(authorization).toBe(
+        String(url).includes("model.test")
+          ? "Bearer PRIVATE_MODEL_KEY"
+          : "Bearer PRIVATE_MCP_KEY",
+      );
+      if (String(url).includes("model.test")) {
+        expect(JSON.parse(String(init?.body)).model).toBe("model");
+        return Response.json({ choices: [{ message: { content: "ok" } }] });
+      }
+      return mcpResponse(init);
+    });
+  expect(
+    (
+      await chat.fetch(
+        request({
+          password: "pass",
+          boardId: "main",
+          messages: [{ role: "user", content: "test" }],
+        }),
+      )
+    ).status,
+  ).toBe(401);
+  const response = await chat.fetch(
+    request({
+      password: "  pass  ",
+      boardId: "main",
+      messages: [{ role: "user", content: "test" }],
+    }),
+  );
+  expect(response.status).toBe(200);
+  expect(fetch).toHaveBeenCalled();
+});
 it.each([401, 403, 404, 503])(
   "safely diagnoses MCP HTTP %i",
   async (status) => {

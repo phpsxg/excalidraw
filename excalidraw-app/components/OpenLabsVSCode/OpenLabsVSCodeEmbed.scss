@@ -108,3 +108,35 @@
     }
   }
 }
+
+.openlabs-vscode-embed__toolbar {
+  gap: 12px;
+
+  button {
+    border: 0;
+    padding: 0;
+    background: transparent;
+    color: var(--color-primary);
+    font: inherit;
+    cursor: pointer;
+  }
+}
+
+.openlabs-vscode-embed__recovery,
+.openlabs-vscode-embed__page-status {
+  flex-shrink: 0;
+  padding: 2px 8px;
+  background: var(--color-surface-low);
+  color: var(--color-on-surface);
+  font: 12px/1.4 system-ui, sans-serif;
+}
+
+.openlabs-vscode-embed__recovery {
+  summary {
+    cursor: pointer;
+  }
+
+  p {
+    margin: 4px 0;
+  }
+}

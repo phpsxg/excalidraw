@@ -1,7 +1,36 @@
 export function chatErrorMessage(
-  data: { code?: unknown; error?: unknown },
+  data: {
+    code?: unknown;
+    error?: unknown;
+    missingFields?: unknown;
+    invalidFields?: unknown;
+  },
   status: number,
 ) {
+  if (data.code === "CHAT_NOT_CONFIGURED") {
+    const allowed = [
+      "CHAT_PASSWORD",
+      "CHAT_API_URL",
+      "CHAT_API_KEY",
+      "CHAT_MODEL",
+      "BOARD_MCP_URL",
+      "MCP_KEY",
+    ];
+    const fields = (value: unknown) =>
+      Array.isArray(value)
+        ? allowed.filter((field) => value.includes(field))
+        : [];
+    const missing = fields(data.missingFields);
+    const invalid = fields(data.invalidFields);
+    if (missing.length || invalid.length) {
+      return `聊天服务配置不完整，请在 Vercel 环境变量中检查：${[
+        missing.length ? `缺少：${missing.join("、")}` : "",
+        invalid.length ? `格式错误：${invalid.join("、")}` : "",
+      ]
+        .filter(Boolean)
+        .join("；")}。保存后重新部署。（CHAT_NOT_CONFIGURED）`;
+    }
+  }
   const messages: Record<string, string> = {
     CHAT_NOT_CONFIGURED:
       "聊天服务配置不完整，请检查 Vercel 的模型与 MCP 环境变量。",

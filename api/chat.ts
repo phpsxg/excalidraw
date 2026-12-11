@@ -16,6 +16,8 @@ class ChatFailure extends Error {
     public code: string,
     public stage: Stage,
     public upstreamStatus?: number,
+    public missingFields?: string[],
+    public invalidFields?: string[],
   ) {
     super(code);
   }
@@ -32,6 +34,12 @@ const diagnostic = (failure: ChatFailure) => {
     {
       error: "Chat service unavailable; please retry",
       code: failure.code,
+      ...(failure.missingFields
+        ? { missingFields: failure.missingFields }
+        : {}),
+      ...(failure.invalidFields
+        ? { invalidFields: failure.invalidFields }
+        : {}),
       ...(failure.upstreamStatus
         ? { upstreamStatus: failure.upstreamStatus }
         : {}),
@@ -152,9 +160,33 @@ export default {
     if (!hasAccessSession(request)) {
       return reply("Access required", 401);
     }
-    const password = process.env.CHAT_PASSWORD || "";
-    if (!password) {
-      return diagnostic(new ChatFailure("CHAT_NOT_CONFIGURED", "CHAT"));
+    const configuration = {
+      CHAT_PASSWORD: process.env.CHAT_PASSWORD ?? "",
+      CHAT_API_URL: process.env.CHAT_API_URL?.trim() ?? "",
+      CHAT_API_KEY: process.env.CHAT_API_KEY?.trim() ?? "",
+      CHAT_MODEL: process.env.CHAT_MODEL?.trim() ?? "",
+      BOARD_MCP_URL: process.env.BOARD_MCP_URL?.trim() ?? "",
+      MCP_KEY: process.env.MCP_KEY?.trim() ?? "",
+    };
+    const missingFields = (
+      Object.keys(configuration) as Array<keyof typeof configuration>
+    ).filter((key) => !configuration[key].trim());
+    const invalidFields = (["CHAT_API_URL", "BOARD_MCP_URL"] as const).filter(
+      (key) => configuration[key] && !secureUrl(configuration[key]),
+    );
+    const configurationFailure = () =>
+      diagnostic(
+        new ChatFailure(
+          "CHAT_NOT_CONFIGURED",
+          "CHAT",
+          undefined,
+          missingFields,
+          invalidFields,
+        ),
+      );
+    const password = configuration.CHAT_PASSWORD;
+    if (missingFields.includes("CHAT_PASSWORD")) {
+      return configurationFailure();
     }
     if (
       !consumeRateLimit(`chat:${getClientAddress(request)}`, {
@@ -203,17 +235,9 @@ export default {
       return reply("Invalid chat messages", 400);
     }
     const { CHAT_API_URL, CHAT_API_KEY, CHAT_MODEL, BOARD_MCP_URL, MCP_KEY } =
-      process.env;
-    if (
-      !CHAT_API_URL ||
-      !CHAT_API_KEY ||
-      !CHAT_MODEL ||
-      !BOARD_MCP_URL ||
-      !MCP_KEY ||
-      !secureUrl(CHAT_API_URL) ||
-      !secureUrl(BOARD_MCP_URL)
-    ) {
-      return diagnostic(new ChatFailure("CHAT_NOT_CONFIGURED", "CHAT"));
+      configuration;
+    if (missingFields.length || invalidFields.length) {
+      return configurationFailure();
     }
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 90_000);

@@ -210,6 +210,48 @@ describe("OpenLabsVSCodeEmbed", () => {
     ).not.toBeInTheDocument();
   });
 
+  it("refreshes the preview address from the ready editor without stopping the sandbox", async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(response({ authorized: true }))
+      .mockResolvedValueOnce(
+        response({ url: "https://preview.example.test/old" }),
+      )
+      .mockResolvedValueOnce(response({ authorized: true }))
+      .mockResolvedValueOnce(
+        response({ url: "https://preview.example.test/fresh" }),
+      );
+    vi.stubGlobal("fetch", fetchMock);
+    render(<OpenLabsVSCodeEmbed element={element} />);
+    await screen.findByRole("link", { name: "新窗口打开" });
+    fireEvent.click(screen.getByRole("button", { name: "重新连接刷新地址" }));
+    await waitFor(() =>
+      expect(screen.getByRole("link", { name: "新窗口打开" })).toHaveAttribute(
+        "href",
+        "https://preview.example.test/fresh",
+      ),
+    );
+    expect(fetchMock.mock.calls.map(([url]) => url)).toEqual([
+      "/api/access",
+      "/api/sandbox",
+      "/api/access",
+      "/api/sandbox",
+    ]);
+    expect(screen.getByText(/控制台.*失败请求地址/)).toBeInTheDocument();
+    const iframe = screen.getByTitle("OpenLabs VS Code");
+    expect(iframe).toHaveAttribute(
+      "sandbox",
+      expect.stringContaining("allow-scripts"),
+    );
+
+    fireEvent.load(iframe);
+    expect(screen.queryByText("正在加载编辑器页面…")).not.toBeInTheDocument();
+    // An iframe load can be an error page; recovery remains available.
+    expect(
+      screen.getByRole("button", { name: "重新连接刷新地址" }),
+    ).toBeInTheDocument();
+  });
+
   it("aborts provisioning when unmounted", async () => {
     let signal: AbortSignal | undefined;
     vi.stubGlobal(

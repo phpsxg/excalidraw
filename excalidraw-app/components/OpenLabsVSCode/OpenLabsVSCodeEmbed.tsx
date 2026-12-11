@@ -52,6 +52,7 @@ const PreviewFrame = ({
   onFailure: () => void;
 }) => {
   const frameRef = useRef<HTMLIFrameElement>(null);
+  const [pageLoaded, setPageLoaded] = useState(false);
 
   useEffect(() => {
     const frame = frameRef.current;
@@ -62,6 +63,8 @@ const PreviewFrame = ({
   return (
     <iframe
       ref={frameRef}
+      onLoad={() => setPageLoaded(true)}
+      aria-busy={!pageLoaded}
       className="openlabs-vscode-embed__iframe"
       data-element-id={elementId}
       src={url}
@@ -203,10 +206,19 @@ export const OpenLabsVSCodeEmbed = ({
         ref={hostRef}
       >
         <div className="openlabs-vscode-embed__toolbar">
+          <button type="button" onClick={retry}>
+            重新连接刷新地址
+          </button>
           <a href={state.url} target="_blank" rel="noopener noreferrer">
             新窗口打开
           </a>
         </div>
+        <details className="openlabs-vscode-embed__recovery">
+          <summary>无法加载编辑器？</summary>
+          <p>
+            可先重新连接刷新地址，或新窗口打开。若仍无法加载，请提供浏览器控制台中的失败请求地址和状态码，以便定位网络或代理问题。
+          </p>
+        </details>
         <PreviewFrame
           elementId={element.id}
           url={state.url}

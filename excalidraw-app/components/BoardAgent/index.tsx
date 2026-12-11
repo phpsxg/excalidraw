@@ -271,7 +271,9 @@ export function BoardAgent({
   }
   return (
     <aside
-      className={`board-agent${collapsed ? " board-agent--collapsed" : ""}`}
+      className={`board-agent${collapsed ? " board-agent--collapsed" : ""}${
+        access === "open" && !collapsed ? " board-agent--open" : ""
+      }`}
       ref={root}
       hidden={managerOpen}
       aria-label="白板 AI 助教"
@@ -336,69 +338,74 @@ export function BoardAgent({
             </div>
           ) : (
             <>
-              <div className="ba-session">
-                <span>
-                  <i /> 白板已解锁
-                </span>
-                <span>main</span>
-              </div>
-              <div className="ba-password">
-                <label>
-                  对话密码
-                  <input
-                    type="password"
-                    autoComplete="off"
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    placeholder="输入对话密码"
-                  />
-                </label>
-                <small>
-                  用于调用 AI 服务，与白板访问码不同；仅在本次页面中使用。
-                </small>
-              </div>
-              <div className="board-messages" aria-live="polite">
-                {messages.length === 0 ? (
-                  <div className="ba-intro">
-                    <span className="ba-spark" aria-hidden="true">
-                      ✦
-                    </span>
-                    <h3>把想法，变成清晰的白板。</h3>
-                    <p>提问、画流程，或让助教帮你整理知识。</p>
-                    <div className="ba-suggestions">
-                      {["整理当前白板", "画一个学习流程"].map((text) => (
-                        <button
-                          type="button"
-                          key={text}
-                          onClick={() => setInput(text)}
-                        >
-                          {text}
-                          <span aria-hidden="true">↗</span>
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                ) : (
-                  messages.map((m, i) => (
-                    <div className={`ba-message ba-message--${m.role}`} key={i}>
-                      <span>{m.role === "user" ? "你" : "白板助教"}</span>
-                      <p>{m.content}</p>
-                    </div>
-                  ))
-                )}
-                {busy && (
-                  <div className="ba-thinking" role="status">
-                    ✦ 助教正在思考…
-                  </div>
-                )}
-              </div>
-              {tools.length > 0 && (
-                <div className="ba-tools" aria-label="已调用工具">
-                  {tools.map((tool, i) => (
-                    <span key={i}>✓ {tool}</span>
-                  ))}
+              <div className="ba-content-scroll">
+                <div className="ba-session">
+                  <span>
+                    <i /> 白板已解锁
+                  </span>
+                  <span>main</span>
                 </div>
-              )}
+                <div className="ba-password">
+                  <label>
+                    对话密码
+                    <input
+                      type="password"
+                      autoComplete="off"
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      placeholder="输入对话密码"
+                    />
+                  </label>
+                  <small>
+                    用于调用 AI 服务，与白板访问码不同；仅在本次页面中使用。
+                  </small>
+                </div>
+                <div className="board-messages" aria-live="polite">
+                  {messages.length === 0 ? (
+                    <div className="ba-intro">
+                      <span className="ba-spark" aria-hidden="true">
+                        ✦
+                      </span>
+                      <h3>把想法，变成清晰的白板。</h3>
+                      <p>提问、画流程，或让助教帮你整理知识。</p>
+                      <div className="ba-suggestions">
+                        {["整理当前白板", "画一个学习流程"].map((text) => (
+                          <button
+                            type="button"
+                            key={text}
+                            onClick={() => setInput(text)}
+                          >
+                            {text}
+                            <span aria-hidden="true">↗</span>
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  ) : (
+                    messages.map((m, i) => (
+                      <div
+                        className={`ba-message ba-message--${m.role}`}
+                        key={i}
+                      >
+                        <span>{m.role === "user" ? "你" : "白板助教"}</span>
+                        <p>{m.content}</p>
+                      </div>
+                    ))
+                  )}
+                  {busy && (
+                    <div className="ba-thinking" role="status">
+                      ✦ 助教正在思考…
+                    </div>
+                  )}
+                </div>
+                {tools.length > 0 && (
+                  <div className="ba-tools" aria-label="已调用工具">
+                    {tools.map((tool, i) => (
+                      <span key={i}>✓ {tool}</span>
+                    ))}
+                  </div>
+                )}
+              </div>
               <form
                 className="ba-composer"
                 onSubmit={(e) => {
