@@ -76,3 +76,35 @@
     transform: rotate(360deg);
   }
 }
+
+.openlabs-vscode-embed__frame-host {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+
+  .openlabs-vscode-embed__iframe {
+    flex: 1;
+    min-height: 0;
+    height: calc(100% - 24px);
+  }
+}
+
+.openlabs-vscode-embed__toolbar {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  flex: 0 0 24px;
+  box-sizing: border-box;
+  padding: 0 8px;
+  background: var(--color-surface-low);
+  font: 12px/1.4 system-ui, sans-serif;
+
+  a {
+    color: var(--color-primary);
+    text-decoration: none;
+
+    &:hover {
+      text-decoration: underline;
+    }
+  }
+}

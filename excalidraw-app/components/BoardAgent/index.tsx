@@ -7,9 +7,12 @@ import {
 import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 import type { ExcalidrawElement } from "@excalidraw/element/types";
 
+import { OPENLABS_SANDBOX_MANAGER_TOGGLED_EVENT } from "../OpenLabsSandboxEvents";
+
 import { boardSkeletons, preserveManual } from "./scene";
 import "./style.scss";
 import { useBoardFonts } from "./fonts";
+
 import { serializePoll } from "./poll";
 import { chatErrorMessage } from "./errors";
 function FontSync({
@@ -30,7 +33,24 @@ export function BoardAgent({
   api: ExcalidrawImperativeAPI;
   ready: boolean;
 }) {
+  const [managerOpen, setManagerOpen] = useState(false);
   const root = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const view = root.current?.ownerDocument.defaultView;
+    if (!view) {
+      return;
+    }
+    const listener = (event: Event) =>
+      setManagerOpen(
+        Boolean((event as CustomEvent<{ open: boolean }>).detail?.open),
+      );
+    view.addEventListener(OPENLABS_SANDBOX_MANAGER_TOGGLED_EVENT, listener);
+    return () =>
+      view.removeEventListener(
+        OPENLABS_SANDBOX_MANAGER_TOGGLED_EVENT,
+        listener,
+      );
+  }, []);
   const signature = useRef("");
   const revision = useRef(-1);
   const [access, setAccess] = useState<"checking" | "locked" | "open">(
@@ -253,6 +273,7 @@ export function BoardAgent({
     <aside
       className={`board-agent${collapsed ? " board-agent--collapsed" : ""}`}
       ref={root}
+      hidden={managerOpen}
       aria-label="白板 AI 助教"
     >
       {access === "open" && <FontSync node={root} api={api} />}
@@ -262,7 +283,6 @@ export function BoardAgent({
         </span>
         <div>
           <h2>白板助教</h2>
-          <span>AI BUILDER · LESSON 02</span>
         </div>
         <button
           type="button"

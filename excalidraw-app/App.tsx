@@ -1052,6 +1052,17 @@ const ExcalidrawWrapper = () => {
           );
         }}
         onLinkOpen={(element, event) => {
+          if (
+            element.type === "embeddable" &&
+            isOpenLabsVSCodeElement(element)
+          ) {
+            event.preventDefault();
+            excalidrawAPI?.setToast({
+              message:
+                "这是编辑器标记，请先连接 VS Code；连接后可使用编辑器内的新窗口打开。",
+            });
+            return;
+          }
           if (element.link && isElementLink(element.link)) {
             event.preventDefault();
             excalidrawAPI?.setViewport({

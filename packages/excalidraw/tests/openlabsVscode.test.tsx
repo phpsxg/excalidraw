@@ -17,7 +17,7 @@ describe("OpenLabs VS Code toolbar element", () => {
   beforeEach(() => mockBoundingClientRect({ width: 1920, height: 1080 }));
   afterEach(() => restoreOriginalGetBoundingClientRect());
 
-  it("creates exactly one selected, centered embeddable per click", async () => {
+  it("creates one centered editor and selects the existing editor on repeated clicks", async () => {
     await render(<Excalidraw handleKeyboardGlobally />);
     await waitFor(() => expect(h.state.width).toBeGreaterThan(0));
 
@@ -36,13 +36,14 @@ describe("OpenLabs VS Code toolbar element", () => {
     expect(first.y + first.height / 2).toBeCloseTo(h.state.height / 2, 0);
 
     act(() => h.app.insertOpenLabsVSCodeElement());
-    expect(h.elements).toHaveLength(2);
-    expect(h.elements[1].id).not.toBe(first.id);
+    expect(h.elements).toHaveLength(1);
+    expect(h.state.selectedElementIds).toEqual({ [first.id]: true });
+    expect(h.state.activeTool.type).toBe("selection");
 
     Keyboard.undo();
-    await waitFor(() => expect(h.app.getSceneElements()).toHaveLength(1));
+    await waitFor(() => expect(h.app.getSceneElements()).toHaveLength(0));
     Keyboard.redo();
-    await waitFor(() => expect(h.app.getSceneElements()).toHaveLength(2));
+    await waitFor(() => expect(h.app.getSceneElements()).toHaveLength(1));
   });
 
   it("does not insert an element in view mode", async () => {

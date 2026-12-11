@@ -100,10 +100,12 @@ describe("OpenLabs sandbox lifecycle routes", () => {
   });
 
   it("stops the sandbox then returns its current status", async () => {
-    mocks.getSandboxStatus.mockResolvedValue({
-      state: "stopped",
-      activeCount: 0,
-    });
+    mocks.getSandboxStatus
+      .mockResolvedValueOnce({ state: "started", activeCount: 1 })
+      .mockResolvedValue({
+        state: "stopped",
+        activeCount: 0,
+      });
 
     const response = await stopHandler.fetch(
       authorizedRequest("https://example.test/api/sandbox/stop", "POST"),
@@ -112,7 +114,91 @@ describe("OpenLabs sandbox lifecycle routes", () => {
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({ state: "stopped", activeCount: 0 });
     expect(mocks.stopSandbox).toHaveBeenCalledOnce();
-    expect(mocks.getSandboxStatus).toHaveBeenCalledOnce();
+    expect(mocks.getSandboxStatus).toHaveBeenCalledTimes(2);
+  });
+
+  it.each([
+    { state: "stopped", activeCount: 0 },
+    { state: null, activeCount: 0 },
+    { state: "stopping", activeCount: 1 },
+  ])("does not stop an inactive or stopping sandbox: %j", async (status) => {
+    mocks.getSandboxStatus.mockResolvedValue(status);
+    for (let i = 0; i < 5; i++) {
+      const response = await stopHandler.fetch(
+        authorizedRequest(
+          "https://example.test/api/sandbox/stop",
+          "POST",
+          `inactive-${String(status.state)}`,
+        ),
+      );
+      expect(response.status).toBe(200);
+      expect(await response.json()).toEqual(status);
+    }
+    expect(mocks.stopSandbox).not.toHaveBeenCalled();
+  });
+  it("returns stopped status even after the stop quota is exhausted", async () => {
+    const req = () =>
+      authorizedRequest(
+        "https://example.test/api/sandbox/stop",
+        "POST",
+        "exhausted-then-stopped",
+      );
+    for (let i = 0; i < 3; i++) {
+      expect((await stopHandler.fetch(req())).status).toBe(200);
+    }
+    expect((await stopHandler.fetch(req())).status).toBe(429);
+    mocks.getSandboxStatus.mockResolvedValue({
+      state: "stopped",
+      activeCount: 0,
+    });
+    expect((await stopHandler.fetch(req())).status).toBe(200);
+    expect(mocks.stopSandbox).toHaveBeenCalledTimes(3);
+  });
+  it("coalesces overlapping authorized stop operations", async () => {
+    let finish!: () => void;
+    mocks.stopSandbox.mockImplementation(
+      () =>
+        new Promise<void>((resolve) => {
+          finish = resolve;
+        }),
+    );
+    const first = stopHandler.fetch(
+      authorizedRequest(
+        "https://example.test/api/sandbox/stop",
+        "POST",
+        "parallel-stop",
+      ),
+    );
+    await vi.waitFor(() => expect(mocks.stopSandbox).toHaveBeenCalledOnce());
+    const second = stopHandler.fetch(
+      authorizedRequest(
+        "https://example.test/api/sandbox/stop",
+        "POST",
+        "parallel-stop",
+      ),
+    );
+    await Promise.resolve();
+    finish();
+    expect((await first).status).toBe(200);
+    expect((await second).status).toBe(200);
+    expect(mocks.stopSandbox).toHaveBeenCalledOnce();
+  });
+  it("does not leak raw upstream failures", async () => {
+    mocks.getSandboxStatus.mockRejectedValue(
+      new Error("server-only-token private upstream response"),
+    );
+    const response = await stopHandler.fetch(
+      authorizedRequest(
+        "https://example.test/api/sandbox/stop",
+        "POST",
+        "safe-failure",
+      ),
+    );
+    expect(response.status).toBe(502);
+    expect(await response.text()).not.toMatch(
+      /server-only-token|private upstream/,
+    );
+    expect(mocks.stopSandbox).not.toHaveBeenCalled();
   });
 
   it("rejects cross-origin stop requests before calling OpenLabs", async () => {

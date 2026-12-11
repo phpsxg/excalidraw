@@ -202,6 +202,11 @@ export const OpenLabsVSCodeEmbed = ({
         data-element-id={element.id}
         ref={hostRef}
       >
+        <div className="openlabs-vscode-embed__toolbar">
+          <a href={state.url} target="_blank" rel="noopener noreferrer">
+            新窗口打开
+          </a>
+        </div>
         <PreviewFrame
           elementId={element.id}
           url={state.url}

@@ -3,6 +3,10 @@
   display: block;
 }
 
+.excalidraw .board-agent[hidden] {
+  display: none;
+}
+
 .excalidraw .board-agent {
   --ba-bg: #fff;
   --ba-subtle: #f8f7fc;

@@ -8457,6 +8457,29 @@ class App extends React.Component<AppProps, AppState> {
       return;
     }
 
+    const existing = this.scene
+      .getNonDeletedElements()
+      .find(
+        (element) =>
+          element.type === "embeddable" &&
+          element.link === OPENLABS_VSCODE_LINK,
+      );
+    if (existing) {
+      this.setActiveTool({ type: "selection" }, { keepSelection: true });
+      this.updateScene({
+        appState: { selectedElementIds: { [existing.id]: true } },
+        captureUpdate: CaptureUpdateAction.NEVER,
+      });
+      this.viewport.setViewport({
+        target: existing,
+        fit: "scale-down",
+        animation: false,
+        offsets: { ui: true },
+      });
+      this.focusContainer();
+      return;
+    }
+
     const center = viewportCoordsToSceneCoords(
       {
         clientX: this.state.width / 2 + this.state.offsetLeft,

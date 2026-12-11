@@ -52,7 +52,17 @@ describe("OpenLabsVSCodeEmbed", () => {
     render(<OpenLabsVSCodeEmbed element={element} />);
 
     expect(screen.getByRole("status")).toHaveTextContent(/preparing/i);
+    expect(
+      screen.queryByRole("link", { name: "新窗口打开" }),
+    ).not.toBeInTheDocument();
     const iframe = await screen.findByTitle("OpenLabs VS Code");
+    const standalone = screen.getByRole("link", { name: "新窗口打开" });
+    expect(standalone).toHaveAttribute(
+      "href",
+      "https://preview.example.test/session",
+    );
+    expect(standalone).toHaveAttribute("target", "_blank");
+    expect(standalone).toHaveAttribute("rel", "noopener noreferrer");
     expect(iframe).toHaveAttribute(
       "src",
       "https://preview.example.test/session",
@@ -163,7 +173,17 @@ describe("OpenLabsVSCodeEmbed", () => {
     );
 
     render(<OpenLabsVSCodeEmbed element={element} />);
+    expect(
+      screen.queryByRole("link", { name: "新窗口打开" }),
+    ).not.toBeInTheDocument();
     const iframe = await screen.findByTitle("OpenLabs VS Code");
+    const standalone = screen.getByRole("link", { name: "新窗口打开" });
+    expect(standalone).toHaveAttribute(
+      "href",
+      "https://preview.example.test/session",
+    );
+    expect(standalone).toHaveAttribute("target", "_blank");
+    expect(standalone).toHaveAttribute("rel", "noopener noreferrer");
     act(() => {
       iframe.dispatchEvent(new Event("error"));
     });
@@ -171,6 +191,23 @@ describe("OpenLabsVSCodeEmbed", () => {
     expect(
       await screen.findByRole("button", { name: /retry/i }),
     ).toBeInTheDocument();
+  });
+
+  it("removes the standalone link when the sandbox stops", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi
+        .fn()
+        .mockResolvedValue(
+          response({ url: "https://preview.example.test/session" }),
+        ),
+    );
+    render(<OpenLabsVSCodeEmbed element={element} />);
+    await screen.findByRole("link", { name: "新窗口打开" });
+    act(() => window.dispatchEvent(new Event("openlabs-sandbox-stopped")));
+    expect(
+      screen.queryByRole("link", { name: "新窗口打开" }),
+    ).not.toBeInTheDocument();
   });
 
   it("aborts provisioning when unmounted", async () => {

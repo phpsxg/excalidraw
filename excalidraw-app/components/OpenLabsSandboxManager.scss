@@ -1,84 +1,135 @@
+.openlabs-sandbox-manager,
+.openlabs-sandbox-manager__panel {
+  --osm-bg: #fff;
+  --osm-text: #242333;
+  --osm-line: #e5e3ef;
+  --osm-muted: #747182;
+  font: 13px/1.5 system-ui, "Microsoft YaHei", sans-serif;
+  color: var(--osm-text);
+  &,
+  * {
+    box-sizing: border-box;
+  }
+  button {
+    font: inherit;
+    color: var(--osm-text);
+    background: var(--osm-bg);
+    border: 1px solid var(--osm-line);
+    border-radius: 8px;
+    padding: 8px 11px;
+    min-height: 36px;
+    cursor: pointer;
+    box-shadow: none;
+    white-space: nowrap;
+    &:hover:not(:disabled) {
+      background: #eeeafa;
+    }
+    &:disabled {
+      opacity: 0.55;
+      cursor: wait;
+    }
+  }
+  button.is-danger {
+    color: #ba3535;
+    border-color: #efc4c4;
+    background: #fff6f6;
+  }
+}
 .openlabs-sandbox-manager {
   position: relative;
   z-index: 10;
-  font: 13px/1.4 system-ui, sans-serif;
-
-  button {
-    min-height: 2.25rem;
-    padding: 0.4rem 0.65rem;
-    border: 1px solid var(--color-surface-high);
-    border-radius: 0.5rem;
-    background: var(--color-surface);
-    color: var(--color-on-surface);
-    cursor: pointer;
-    font: inherit;
-
-    &:disabled {
-      cursor: wait;
-      opacity: 0.65;
-    }
-  }
-
   &__trigger {
     display: flex;
     align-items: center;
-    gap: 0.4rem;
-    white-space: nowrap;
+    gap: 6px;
   }
-
   &__indicator {
-    width: 0.55rem;
-    height: 0.55rem;
+    width: 7px;
+    height: 7px;
     border-radius: 50%;
-    background: var(--color-danger);
-
+    background: #9994aa;
+    &.is-stopped {
+      background: #c45e5e;
+    }
     &.is-active {
-      background: #22a06b;
+      background: #37a77c;
     }
   }
-
-  &__panel {
-    position: absolute;
-    top: calc(100% + 0.5rem);
-    right: 0;
-    display: grid;
-    gap: 0.75rem;
-    box-sizing: border-box;
-    width: min(21rem, calc(100vw - 1rem));
-    padding: 1rem;
-    border: 1px solid var(--color-surface-high);
-    border-radius: 0.75rem;
-    background: var(--color-surface);
-    color: var(--color-on-surface);
-    box-shadow: 0 0.5rem 1.5rem #0003;
+}
+.openlabs-sandbox-manager__panel {
+  position: fixed;
+  z-index: 10000;
+  display: grid;
+  gap: 16px;
+  width: 336px;
+  max-width: calc(100vw - 16px);
+  max-height: calc(100dvh - 16px);
+  overflow: auto;
+  padding: 20px;
+  background: var(--osm-bg);
+  border: 1px solid var(--osm-line);
+  border-radius: 14px;
+  box-shadow: 0 12px 48px #201b3533;
+  isolation: isolate;
+  p {
+    margin: 0;
+    line-height: 1.7;
   }
-
-  &__heading {
+  strong {
+    font-size: 15px;
+  }
+  .openlabs-sandbox-manager__heading {
     display: flex;
-    align-items: center;
     justify-content: space-between;
-    gap: 0.5rem;
+    gap: 12px;
+    align-items: center;
+    span {
+      font-size: 11px;
+      color: var(--osm-muted);
+      background: #f1eff8;
+      border-radius: 5px;
+      padding: 3px 7px;
+    }
   }
-
-  &__actions,
-  &__confirmation > div {
+  .openlabs-sandbox-manager__actions,
+  .openlabs-sandbox-manager__confirmation > div {
     display: flex;
+    gap: 8px;
     flex-wrap: wrap;
-    gap: 0.5rem;
   }
-
-  &__confirmation p,
-  .openlabs-sandbox-manager__panel > p {
-    margin: 0;
+  .openlabs-sandbox-manager__confirmation > div {
+    margin-top: 14px;
   }
-
+  .openlabs-sandbox-manager__error {
+    font-size: 12px;
+    color: #b43838;
+    padding: 10px;
+    background: #fff1f1;
+    border-radius: 8px;
+  }
+}
+.theme--dark .openlabs-sandbox-manager,
+.openlabs-sandbox-manager__panel.theme--dark {
+  --osm-bg: #262631;
+  --osm-text: #efedf8;
+  --osm-line: #454152;
+  --osm-muted: #b1adbf;
+  button:hover:not(:disabled) {
+    background: #383247;
+  }
   button.is-danger {
-    border-color: #dc5959;
-    color: #b42318;
+    color: #ffb4b4;
+    background: #442d34;
+    border-color: #74434b;
   }
-
-  &__error {
-    margin: 0;
-    color: #b42318;
+  .openlabs-sandbox-manager__heading span {
+    background: #393347;
   }
+  .openlabs-sandbox-manager__error {
+    background: #442d34;
+    color: #ffc0c0;
+  }
+}
+.board-agent[hidden] {
+  display: none !important;
 }
