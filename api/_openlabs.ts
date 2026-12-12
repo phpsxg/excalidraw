@@ -55,6 +55,7 @@ export type ClientErrorCode =
   | "UNAUTHORIZED"
   | "ACCOUNT_NOT_ELIGIBLE"
   | "DAILY_QUOTA_EXCEEDED"
+  | "RATE_LIMITED"
   | "SANDBOX_BUSY"
   | "START_TIMEOUT"
   | "SETUP_FAILED"
@@ -65,6 +66,8 @@ const ERROR_MESSAGES: Record<ClientErrorCode, string> = {
   UNAUTHORIZED: "OpenLabs rejected the configured token",
   ACCOUNT_NOT_ELIGIBLE: "This OpenLabs account cannot use a sandbox",
   DAILY_QUOTA_EXCEEDED: "The OpenLabs daily sandbox quota is exhausted",
+  RATE_LIMITED:
+    "OpenLabs is limiting requests. Wait before reconnecting; daily quota exhaustion is not confirmed.",
   SANDBOX_BUSY: "The OpenLabs sandbox is busy",
   START_TIMEOUT: "The OpenLabs sandbox did not start in time",
   SETUP_FAILED: "VS Code setup in the OpenLabs sandbox failed",
@@ -93,7 +96,7 @@ const mapStatusError = (status: number) => {
     case 403:
       return new OpenLabsError("ACCOUNT_NOT_ELIGIBLE", 403);
     case 429:
-      return new OpenLabsError("DAILY_QUOTA_EXCEEDED", 429);
+      return new OpenLabsError("RATE_LIMITED", 429);
     case 503:
       return new OpenLabsError("SANDBOX_BUSY", 503);
     default:
@@ -110,10 +113,20 @@ const getSandboxState = (payload: unknown): string | null => {
     return null;
   }
   if (isRecord(sandbox) && typeof sandbox.state === "string") {
-    return sandbox.state;
+    if (
+      ["started", "starting", "stopping", "stopped"].includes(sandbox.state)
+    ) {
+      return sandbox.state;
+    }
+    throw new OpenLabsError("UPSTREAM_ERROR", 502);
   }
   if (typeof payload.state === "string") {
-    return payload.state;
+    if (
+      ["started", "starting", "stopping", "stopped"].includes(payload.state)
+    ) {
+      return payload.state;
+    }
+    throw new OpenLabsError("UPSTREAM_ERROR", 502);
   }
   throw new OpenLabsError("UPSTREAM_ERROR", 502);
 };
@@ -167,6 +180,17 @@ export const createOpenLabsClient = ({
     }
 
     if (!response.ok && !allowedStatuses.includes(response.status)) {
+      if (response.status === 429) {
+        // Only an explicit machine code establishes quota exhaustion. Never expose upstream text.
+        const payload = await response.json().catch(() => null);
+        const code =
+          isRecord(payload) && isRecord(payload.error)
+            ? payload.error.code
+            : null;
+        if (code === "DAILY_QUOTA_EXCEEDED") {
+          throw new OpenLabsError("DAILY_QUOTA_EXCEEDED", 429);
+        }
+      }
       throw mapStatusError(response.status);
     }
     if (allowedStatuses.includes(response.status)) {

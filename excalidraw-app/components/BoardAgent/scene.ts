@@ -1,5 +1,7 @@
 import { pointFrom } from "@excalidraw/math";
 
+import type { ExcalidrawTextElement } from "@excalidraw/element/types";
+
 import type { ExcalidrawElementSkeleton } from "@excalidraw/element/transform";
 export type BoardItem = {
   id: string;
@@ -25,7 +27,14 @@ export function boardSkeletons(
     width: item.width ?? 420,
     height: item.height ?? 120,
   }));
-  const gutter = Math.max(0, ...items.map((i) => i.x + i.width)) + 60;
+  // Semantic arrows do not occupy a node slot or enlarge the node gutter.
+  const gutter =
+    Math.max(
+      0,
+      ...items.filter((i) => i.type !== "arrow").map((i) => i.x + i.width),
+    ) + 60;
+  const labelX = gutter + items.length * 12 + 28;
+  const labelRows: { y: number; height: number }[] = [];
   return items.flatMap((item, index): ExcalidrawElementSkeleton[] => {
     const base = {
       id: `mcp_${item.id}`,
@@ -58,12 +67,51 @@ export function boardSkeletons(
         },
       ];
       if (item.text) {
+        const text = item.text
+          .split("\n")
+          .flatMap((line) => {
+            const chars = Array.from(line);
+            return Array.from(
+              { length: Math.max(1, Math.ceil(chars.length / 18)) },
+              (_, i) => chars.slice(i * 18, (i + 1) * 18).join(""),
+            );
+          })
+          .join("\n");
+        const height = text.split("\n").length * 24;
+        const midpoint = (y + endY) / 2;
+        let labelY = midpoint - height / 2;
+        // Reserve full multiline bounds, including a gap, before placing the next label.
+        for (const row of [...labelRows].sort((a, b) => a.y - b.y)) {
+          if (
+            labelY < row.y + row.height + 12 &&
+            labelY + height + 12 > row.y
+          ) {
+            labelY = row.y + row.height + 12;
+          }
+        }
+        labelRows.push({ y: labelY, height });
+        result.push({
+          id: `mcp_${item.id}_leader`,
+          type: "line",
+          x: route,
+          y: midpoint,
+          points: [
+            pointFrom(0, 0),
+            pointFrom(labelX - route - 8, labelY + height / 2 - midpoint),
+          ],
+          strokeColor: "#868e96",
+          strokeStyle: "dotted",
+          roughness: 0,
+        });
         result.push({
           id: `mcp_${item.id}_label`,
           type: "text",
-          x: route + 8,
-          y: (y + endY) / 2,
-          text: item.text,
+          x: labelX,
+          y: labelY,
+          width: 288,
+          height,
+          text,
+          lineHeight: 1.5 as ExcalidrawTextElement["lineHeight"],
           fontSize: 16,
           fontFamily: 2,
         });

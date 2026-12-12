@@ -28,6 +28,27 @@ const createFetch = (responses: Response[]) =>
   });
 
 describe("createOpenLabsClient", () => {
+  it("does not start a sandbox when its state is unrecognized", async () => {
+    const fetchImpl = createFetch([
+      jsonResponse({ sandbox: { state: "unavailable" } }),
+    ]);
+    await expect(
+      createOpenLabsClient({ token: "secret", fetchImpl }).prepareVSCode(),
+    ).rejects.toMatchObject({ code: "UPSTREAM_ERROR" });
+    expect(fetchImpl).toHaveBeenCalledOnce();
+  });
+
+  it("recognizes explicit quota codes without exposing upstream text", async () => {
+    const fetchImpl = createFetch([
+      jsonResponse(
+        { error: { code: "DAILY_QUOTA_EXCEEDED", message: "secret-upstream" } },
+        429,
+      ),
+    ]);
+    await expect(
+      createOpenLabsClient({ token: "secret", fetchImpl }).getSandboxStatus(),
+    ).rejects.toMatchObject({ code: "DAILY_QUOTA_EXCEEDED" });
+  });
   it("reads the single sandbox status without provisioning", async () => {
     const fetchImpl = createFetch([
       jsonResponse({ sandbox: { state: "starting" } }),
@@ -99,7 +120,7 @@ describe("createOpenLabsClient", () => {
   it.each([
     [401, "UNAUTHORIZED"],
     [403, "ACCOUNT_NOT_ELIGIBLE"],
-    [429, "DAILY_QUOTA_EXCEEDED"],
+    [429, "RATE_LIMITED"],
     [503, "SANDBOX_BUSY"],
     [500, "UPSTREAM_ERROR"],
   ] as const)("maps upstream status %s to %s", async (status, code) => {

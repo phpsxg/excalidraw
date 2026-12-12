@@ -32,6 +32,70 @@ afterEach(() => {
 });
 
 describe("OpenLabsVSCodeEmbed", () => {
+  it("ignores a preview response that arrives after a stopped event", async () => {
+    let finish!: (value: Response) => void;
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(response({ authorized: true }))
+      .mockImplementationOnce(
+        () =>
+          new Promise<Response>((resolve) => {
+            finish = resolve;
+          }),
+      );
+    vi.stubGlobal("fetch", fetchMock);
+    render(<OpenLabsVSCodeEmbed element={element} />);
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
+    act(() => window.dispatchEvent(new Event("openlabs-sandbox-stopped")));
+    await act(async () =>
+      finish(response({ url: "https://preview.example.test/stale" })),
+    );
+    expect(screen.queryByTitle("OpenLabs VS Code")).not.toBeInTheDocument();
+    expect(screen.getByText(/sandbox stopped/i)).toBeInTheDocument();
+  });
+  it("waits before retrying a rate limited request", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi
+        .fn()
+        .mockResolvedValueOnce(response({ authorized: true }))
+        .mockResolvedValueOnce(
+          response(
+            { error: { code: "RATE_LIMITED", message: "Too many requests" } },
+            429,
+          ),
+        ),
+    );
+    render(<OpenLabsVSCodeEmbed element={element} />);
+    expect(
+      await screen.findByRole("button", { name: /秒后重试/ }),
+    ).toBeDisabled();
+  });
+
+  it("does not offer immediate retries when daily quota is explicitly exhausted", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi
+        .fn()
+        .mockResolvedValueOnce(response({ authorized: true }))
+        .mockResolvedValueOnce(
+          response(
+            {
+              error: {
+                code: "DAILY_QUOTA_EXCEEDED",
+                message: "Quota exhausted",
+              },
+            },
+            429,
+          ),
+        ),
+    );
+    render(<OpenLabsVSCodeEmbed element={element} />);
+    await screen.findByText(/今日沙箱额度已用尽/);
+    expect(
+      screen.queryByRole("button", { name: /retry/i }),
+    ).not.toBeInTheDocument();
+  });
   it("loads a fresh preview using only the same-origin endpoint", async () => {
     const fetchMock = vi.fn().mockResolvedValue(
       response({

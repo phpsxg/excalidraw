@@ -23,7 +23,7 @@ type LoadState =
   | { status: "locked"; message?: string }
   | { status: "stopped" }
   | { status: "ready"; url: string }
-  | { status: "error"; message: string };
+  | { status: "error"; message: string; quota?: boolean };
 
 const DEFAULT_ERROR = "VS Code could not be loaded. Please retry.";
 const PREVIEW_ERROR = "The VS Code preview expired or could not be reached.";
@@ -81,16 +81,32 @@ export const OpenLabsVSCodeEmbed = ({
   element: NonDeleted<ExcalidrawEmbeddableElement>;
 }) => {
   const hostRef = useRef<HTMLDivElement>(null);
+  const prepareController = useRef<AbortController | null>(null);
   const [attempt, setAttempt] = useState(0);
   const [state, setState] = useState<LoadState>({ status: "loading" });
   const [accessCode, setAccessCode] = useState("");
+  const [retrySeconds, setRetrySeconds] = useState(0);
+  useEffect(() => {
+    const ownerWindow = hostRef.current?.ownerDocument.defaultView;
+    if (retrySeconds <= 0 || !ownerWindow) {
+      return;
+    }
+    const timer = ownerWindow.setTimeout(
+      () => setRetrySeconds((value) => Math.max(0, value - 1)),
+      1000,
+    );
+    return () => ownerWindow.clearTimeout(timer);
+  }, [retrySeconds]);
 
   useEffect(() => {
     const ownerWindow = hostRef.current?.ownerDocument.defaultView;
     if (!ownerWindow) {
       return;
     }
-    const onStopped = () => setState({ status: "stopped" });
+    const onStopped = () => {
+      prepareController.current?.abort();
+      setState({ status: "stopped" });
+    };
     ownerWindow.addEventListener(OPENLABS_SANDBOX_STOPPED_EVENT, onStopped);
     return () =>
       ownerWindow.removeEventListener(
@@ -101,6 +117,7 @@ export const OpenLabsVSCodeEmbed = ({
 
   useEffect(() => {
     const controller = new AbortController();
+    prepareController.current = controller;
     let mounted = true;
 
     const prepare = async () => {
@@ -111,7 +128,7 @@ export const OpenLabsVSCodeEmbed = ({
           signal: controller.signal,
         });
         if (accessResponse.status === 401) {
-          if (mounted) {
+          if (mounted && !controller.signal.aborted) {
             setState({ status: "locked" });
           }
           return;
@@ -119,12 +136,42 @@ export const OpenLabsVSCodeEmbed = ({
         if (!accessResponse.ok) {
           throw new Error(await readErrorMessage(accessResponse));
         }
+        if (controller.signal.aborted) {
+          return;
+        }
 
         const response = await fetch("/api/sandbox", {
           method: "POST",
           signal: controller.signal,
         });
+        if (controller.signal.aborted) {
+          return;
+        }
         if (!response.ok) {
+          const payload = await response
+            .clone()
+            .json()
+            .catch(() => null);
+          if (!mounted || controller.signal.aborted) {
+            return;
+          }
+          if (payload?.error?.code === "DAILY_QUOTA_EXCEEDED") {
+            if (mounted) {
+              setState({
+                status: "error",
+                quota: true,
+                message:
+                  "今日沙箱额度已用尽。请等待额度恢复；画布中的 VS Code 卡片会保留。",
+              });
+            }
+            return;
+          }
+          if (response.status === 429 && mounted) {
+            const seconds = Number(response.headers.get("retry-after"));
+            setRetrySeconds(
+              Number.isFinite(seconds) && seconds > 0 ? Math.ceil(seconds) : 60,
+            );
+          }
           throw new Error(await readErrorMessage(response));
         }
         const preview = (await response.json()) as {
@@ -137,7 +184,7 @@ export const OpenLabsVSCodeEmbed = ({
         ) {
           throw new Error(DEFAULT_ERROR);
         }
-        if (mounted) {
+        if (mounted && !controller.signal.aborted) {
           setState({ status: "ready", url: preview.url });
           const ownerWindow = hostRef.current?.ownerDocument.defaultView;
           if (ownerWindow) {
@@ -236,7 +283,10 @@ export const OpenLabsVSCodeEmbed = ({
         ref={hostRef}
       >
         <div className="openlabs-vscode-embed__status">
-          <span>Sandbox stopped. Save and reconnect to continue.</span>
+          <span>
+            Sandbox stopped. The VS Code card is retained; reconnect to
+            continue.
+          </span>
           <button type="button" onClick={retry}>
             Reconnect VS Code
           </button>
@@ -279,9 +329,11 @@ export const OpenLabsVSCodeEmbed = ({
       ) : (
         <div role="alert" className="openlabs-vscode-embed__status">
           <span>{state.message}</span>
-          <button type="button" onClick={retry}>
-            Retry
-          </button>
+          {!state.quota && (
+            <button type="button" disabled={retrySeconds > 0} onClick={retry}>
+              {retrySeconds > 0 ? `${retrySeconds} 秒后重试` : "Retry"}
+            </button>
+          )}
         </div>
       )}
     </div>

@@ -33,6 +33,7 @@ export const OpenLabsSandboxManager = () => {
   const panelRef = useRef<HTMLElement>(null);
   const stopLock = useRef(false);
   const generation = useRef(0);
+  const previousActiveCount = useRef<number | null>(null);
   const refreshTask = useRef<Promise<SandboxStatus | null> | null>(null);
   const [position, setPosition] = useState({ top: 70, left: 16 });
   const [dark, setDark] = useState(false);
@@ -81,7 +82,9 @@ export const OpenLabsSandboxManager = () => {
           activeCount: result.activeCount,
         } as SandboxStatus;
         setStatus(next);
-        if (next.activeCount === 0 && next.state !== "stopping") {
+        const wasActive = previousActiveCount.current === 1;
+        previousActiveCount.current = next.activeCount;
+        if (wasActive && next.activeCount === 0 && next.state !== "stopping") {
           rootRef.current?.ownerDocument.defaultView?.dispatchEvent(
             new rootRef.current!.ownerDocument.defaultView!.Event(
               OPENLABS_SANDBOX_STOPPED_EVENT,
@@ -177,6 +180,7 @@ export const OpenLabsSandboxManager = () => {
       }
       const result = (await response.json()) as Partial<SandboxStatus>;
       if (result.activeCount === 0 || result.activeCount === 1) {
+        previousActiveCount.current = result.activeCount;
         setStatus({
           state: typeof result.state === "string" ? result.state : null,
           activeCount: result.activeCount,
@@ -277,6 +281,7 @@ export const OpenLabsSandboxManager = () => {
         aria-expanded={open}
         aria-haspopup="dialog"
         className="openlabs-sandbox-manager__trigger"
+        title="活跃沙箱数量 / 上限，与画布上的 VS Code 卡片数量无关"
         onClick={() => {
           const nextOpen = !open;
           setOpen(nextOpen);

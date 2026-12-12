@@ -22,6 +22,19 @@ afterEach(() => {
 });
 
 describe("OpenLabsSandboxManager", () => {
+  it("does not broadcast a stop from an initial inactive snapshot", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => response({ state: "stopped", activeCount: 0 })),
+    );
+    const stopped = vi.fn();
+    window.addEventListener(OPENLABS_SANDBOX_STOPPED_EVENT, stopped);
+    const rendered = render(<OpenLabsSandboxManager />);
+    await screen.findByRole("button", { name: /sandbox 0\/1/i });
+    expect(stopped).not.toHaveBeenCalled();
+    window.removeEventListener(OPENLABS_SANDBOX_STOPPED_EVENT, stopped);
+    rendered.unmount();
+  });
   it("shows the current count and confirms before stopping all open sessions", async () => {
     const fetchMock = vi.fn(async (url: string) =>
       url === "/api/sandbox/stop"
