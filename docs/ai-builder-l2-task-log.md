@@ -1,5 +1,11 @@
 # AI Builder Lesson 2 任务记录
 
+## 2026-12-13 工作台状态服务端持久化
+
+用户截图明确 Restricted Mode 导致 Python 扩展禁用，信任文件夹后恢复运行按钮，但刷新仍重复提示。查阅 coder/code-server v4.146.0 的 patches/remote-storage.diff 与 src/node/cli.ts，确认固定版本原生支持 --enable-remote-storage，可将工作台状态由浏览器 IndexedDB 改为服务端存储；仅固定 HOME 并不启用此机制。现显式设置 --enable-remote-storage、固定 --user-data-dir 与 --extensions-dir，code_open 使用相同目录。未禁用工作区信任、未预先授予其它目录信任。
+
+配置标记升级 v3，下一次完整准备将重启旧 code-server，使参数生效；用户应先保存文件。旧浏览器信任记录不承诺自动迁移，启用后需再确认信任一次，再跨刷新验证。沙箱重建后 /tmp 文件仍可能消失，不承诺跨容器保留。新增启动参数回归修复前失败、修复后通过，20 文件 177 测试通过；实际刷新后信任保留仍需用户会话验证。
+
 ## 2026-12-13 Python 引导安装
 
 用户终端确认 python3 command not found，解释器路径问题得到实证；不能再假定镜像预装 Python。固定 INSTALL_COMMAND 先检查 /usr/bin/python3 与 tmux，缺失时以 sudo -n + apt-get 安装 python3/python3-venv/tmux，再使用系统 Python 配置默认解释器并准备 code-server。代码工具统一使用 /usr/bin/python3，避免依赖各请求或终端不同的 PATH。未自动建立 venv/conda，也未强制启用扩展。

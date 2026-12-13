@@ -28,6 +28,19 @@ const createFetch = (responses: Response[]) =>
   });
 
 describe("createOpenLabsClient", () => {
+  it("persists workbench trust on the server without disabling trust", async () => {
+    const fetchImpl = createFetch(startedResponses());
+    await createOpenLabsClient({ token: "secret", fetchImpl }).prepareVSCode();
+    const start = JSON.parse(String(fetchImpl.mock.calls[2][1]?.body)).command;
+    expect(start).toContain("--enable-remote-storage");
+    expect(start).toContain(
+      "--user-data-dir '/tmp/openlabs-workspace/.home/.local/share/code-server'",
+    );
+    expect(start).toContain(
+      "--extensions-dir '/tmp/openlabs-workspace/.home/.local/share/code-server/extensions'",
+    );
+    expect(start).not.toContain("--disable-workspace-trust");
+  });
   it("preserves JSONC user settings while bootstrapping Python", async () => {
     const { mkdtempSync, writeFileSync, readFileSync, rmSync } = await import(
       "node:fs"
@@ -268,7 +281,7 @@ describe("createOpenLabsClient", () => {
       '"workbench.colorTheme":"Default Dark Modern"',
     );
     expect(start.command).toContain('"editorCursor.foreground":"#FF5C00"');
-    expect(start.command).toContain(".code-server-config-v2");
+    expect(start.command).toContain(".code-server-config-v3");
   });
 
   it("treats a start conflict as an in-progress sandbox", async () => {

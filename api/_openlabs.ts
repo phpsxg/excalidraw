@@ -4,9 +4,10 @@ const CODE_SERVER_VERSION = "4.146.0" as const;
 const CODE_SERVER_DIR = `/tmp/code-server-${CODE_SERVER_VERSION}-linux-amd64`;
 const WORKSPACE_DIR = "/tmp/openlabs-workspace";
 const USER_HOME = `${WORKSPACE_DIR}/.home`;
-const USER_SETTINGS_DIR = `${USER_HOME}/.local/share/code-server/User`;
+const USER_DATA_DIR = `${USER_HOME}/.local/share/code-server`;
+const USER_SETTINGS_DIR = `${USER_DATA_DIR}/User`;
 const USER_SETTINGS = `${USER_SETTINGS_DIR}/settings.json`;
-const STARTUP_CONFIG_MARKER = `${WORKSPACE_DIR}/.code-server-config-v2`;
+const STARTUP_CONFIG_MARKER = `${WORKSPACE_DIR}/.code-server-config-v3`;
 const START_POLL_ATTEMPTS = 6;
 const START_POLL_INTERVAL_MS = 1_500;
 
@@ -54,7 +55,7 @@ const START_COMMAND = [
   "fi",
   `touch '${STARTUP_CONFIG_MARKER}'`,
   `cd '${WORKSPACE_DIR}'`,
-  `exec '${CODE_SERVER_DIR}/bin/code-server' --bind-addr 0.0.0.0:8080 --auth none '${WORKSPACE_DIR}'`,
+  `exec '${CODE_SERVER_DIR}/bin/code-server' --bind-addr 0.0.0.0:8080 --auth none --enable-remote-storage --user-data-dir '${USER_DATA_DIR}' --extensions-dir '${USER_DATA_DIR}/extensions' '${WORKSPACE_DIR}'`,
 ].join("\n");
 
 export type SandboxPreview = {

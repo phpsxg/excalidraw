@@ -240,7 +240,7 @@ export async function executeCodeTool(
       );
     }
     return exec(
-      `${prelude}\np=safe(${relative})\nsockets=list(pathlib.Path('/tmp').glob('vscode-ipc-*.sock'))\nif not sockets: raise RuntimeError('editor unavailable')\nenv=dict(os.environ,HOME=str(safe('.home')),VSCODE_IPC_HOOK_CLI=str(max(sockets,key=lambda p:p.stat().st_mtime)))\nsubprocess.run(['/tmp/code-server-4.146.0-linux-amd64/bin/code-server','--reuse-window',str(p)],env=env,check=True,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)\nprint(json.dumps({'opened':True}))`,
+      `${prelude}\np=safe(${relative})\nsockets=list(pathlib.Path('/tmp').glob('vscode-ipc-*.sock'))\nif not sockets: raise RuntimeError('editor unavailable')\nenv=dict(os.environ,HOME=str(safe('.home')),VSCODE_IPC_HOOK_CLI=str(max(sockets,key=lambda p:p.stat().st_mtime)))\nsubprocess.run(['/tmp/code-server-4.146.0-linux-amd64/bin/code-server','--user-data-dir',str(safe('.home/.local/share/code-server')),'--extensions-dir',str(safe('.home/.local/share/code-server/extensions')),'--reuse-window',str(p)],env=env,check=True,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)\nprint(json.dumps({'opened':True}))`,
     );
   }
   if (name === "editor_setup") {
