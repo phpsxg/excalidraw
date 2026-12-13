@@ -1,5 +1,11 @@
 # AI Builder Lesson 2 任务记录
 
+## 2026-12-13 远端脚本失败细分与代码正文保护
+
+真实反馈 editor_setup 成功，但 code_open 与 machine_status 为 EXEC_SCRIPT_FAILED，尚未确定各自远端根因。生成的 Python 脚本现以固定异常映射返回安全原因，TS 再次校验白名单，MCP 附 reason；不回传 traceback、原始错误、命令或路径。CPU 检查仍失败关闭，路径/软链接保护保留。Windows junction 可能由解析后路径校验拦截，测试同时验证拒绝原因及外部文件未写入。
+
+修复 layoutItems 对 code 类型硬折行破坏代码的问题，代码的空格、原换行及末尾换行保持不变。长行可能超出固定视觉宽度，但不能为排版修改源代码。新增两项回归修复前失败；全套相关回归除 Windows junction 原因差异外 173 项通过，修正平台预期后 16 项代码工具/白板测试通过。API 类型检查、入口检查和 ESLint 通过。独立审查无阻塞问题。Python 执行使用 PATH 中 python3，没有显式激活 venv/conda；远端环境与实际失败原因仍待安全诊断结果确认。
+
 ## 2026-12-13 执行返回字段与回答复制
 
 用户反馈 fib.py 未运行，editor_setup/code_run/machine_status 失败。对照 L1 任务书确认 exec 的公开响应为 {exitCode,result}，代码工具此前只读取 stdout；现优先解析 result 并兼容 stdout，新增回归修复前失败、修复后通过。执行错误使用固定分类并向 MCP 保留 HTTP 状态或安全阶段，禁止传出上游正文。聊天提示词要求只根据真实工具结果报告，不按耗时推测失败原因；此为模型指导，非服务端强制阻断。

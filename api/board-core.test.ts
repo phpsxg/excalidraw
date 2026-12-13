@@ -7,6 +7,12 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 describe("semantic board", () => {
+  it("preserves code whitespace and long lines through layout", () => {
+    const source = `def fib():\n    print("${"x".repeat(100)}")\n`;
+    expect(
+      layoutItems([{ id: "code", type: "code", text: source }], "grid")[0].text,
+    ).toBe(source);
+  });
   it("retains Shanghai daily audit buckets independently of recent history", async () => {
     vi.stubEnv("UPSTASH_REDIS_REST_URL", "https://redis.test");
     vi.stubEnv("UPSTASH_REDIS_REST_TOKEN", "secret");

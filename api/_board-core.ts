@@ -89,7 +89,7 @@ export function layoutItems(items: BoardItem[], layout: string): BoardItem[] {
     const width = layout === "document" ? 720 : 360;
     const font = item.type === "heading" ? 28 : 20;
     const columns = Math.floor((width - 40) / font);
-    const text = (item.text ?? "")
+    const wrapped = (item.text ?? "")
       .split("\n")
       .map((line) => {
         const chars = Array.from(line);
@@ -100,6 +100,7 @@ export function layoutItems(items: BoardItem[], layout: string): BoardItem[] {
         return lines.join("\n");
       })
       .join("\n");
+    const text = item.type === "code" ? item.text ?? "" : wrapped;
     const height = Math.max(
       90,
       text.split("\n").length * Math.ceil(font * 1.5) + 40,

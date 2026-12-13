@@ -2,6 +2,25 @@ import { afterEach, expect, it, vi } from "vitest";
 
 import { executeCodeTool } from "./_code-tools";
 
+it("reports only allowlisted remote failure reasons", async () => {
+  process.env.OPENLABS_TOKEN = "test-only-token";
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async () =>
+      Response.json({
+        exitCode: 0,
+        result: JSON.stringify({ __openlabsFailure: "EDITOR_IPC_UNAVAILABLE" }),
+      }),
+    ),
+  );
+  await expect(
+    executeCodeTool("code_open", { path: "fib.py" }),
+  ).rejects.toMatchObject({
+    code: "EXEC_SCRIPT_FAILED",
+    reason: "EDITOR_IPC_UNAVAILABLE",
+  });
+});
+
 it("reads the documented sandbox result field", async () => {
   process.env.OPENLABS_TOKEN = "test-only-token";
   vi.stubGlobal(
@@ -131,9 +150,13 @@ it("rejects a symlinked workspace parent inside the remote boundary", async () =
     const python = Buffer.from(encoded, "base64")
       .toString()
       .replaceAll("/tmp/openlabs-workspace", root.replaceAll("\\", "/"));
-    expect(() =>
-      execFileSync("python", ["-c", python], { stdio: "pipe" }),
-    ).toThrow();
+    const rejected = execFileSync("python", ["-c", python], {
+      encoding: "utf8",
+    });
+    // Windows junctions may be rejected by the resolved-path boundary instead.
+    expect(["UNSAFE_SYMLINK", "INVALID_PATH"]).toContain(
+      JSON.parse(rejected).__openlabsFailure,
+    );
     expect(existsSync(join(outside, "escape.txt"))).toBe(false);
   } finally {
     rmSync(directory, { recursive: true, force: true });

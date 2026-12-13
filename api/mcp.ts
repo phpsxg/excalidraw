@@ -109,6 +109,7 @@ export default {
                 failure instanceof CodeToolError
                   ? JSON.stringify({
                       code: failure.code,
+                      reason: failure.reason,
                       stage: "sandbox_exec",
                       httpStatus: failure.httpStatus,
                       message:

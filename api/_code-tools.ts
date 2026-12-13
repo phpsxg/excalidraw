@@ -6,6 +6,7 @@ const ROOT = "/tmp/openlabs-workspace";
 const b64 = (value: string) => Buffer.from(value).toString("base64");
 const fail = () => new Error("Sandbox operation unavailable");
 export class CodeToolError extends Error {
+  public reason?: string;
   constructor(
     public code:
       | "EXEC_HTTP"
@@ -69,6 +70,13 @@ export const codeTools = [
 ];
 
 const exec = async (python: string, timeout = 45): Promise<any> => {
+  // Never send traceback text, paths, source, or command output to the model.
+  const guarded = `import json\ntry:\n${python
+    .split("\n")
+    .map((line) => ` ${line}`)
+    .join(
+      "\n",
+    )}\nexcept Exception as e:\n reason={'editor unavailable':'EDITOR_IPC_UNAVAILABLE','no CPU quota':'CPU_QUOTA_UNAVAILABLE','metrics':'CPU_METRICS_INVALID','path':'INVALID_PATH','symlink':'UNSAFE_SYMLINK','workspace':'INVALID_WORKSPACE','run active':'RUN_ACTIVE','run missing':'RUN_MISSING'}.get(str(e)) if type(e).__name__=='RuntimeError' else None\n if not reason: reason={'FileNotFoundError':'RESOURCE_UNAVAILABLE','PermissionError':'PERMISSION_DENIED','CalledProcessError':'COMMAND_FAILED'}.get(type(e).__name__,'SCRIPT_FAILED')\n print(json.dumps({'__openlabsFailure':reason}))\n`;
   const token = process.env.OPENLABS_TOKEN;
   if (!token) {
     throw fail();
@@ -85,7 +93,7 @@ const exec = async (python: string, timeout = 45): Promise<any> => {
           "content-type": "application/json",
         },
         body: JSON.stringify({
-          command: `printf '%s' '${b64(python)}' | base64 -d | python3`,
+          command: `printf '%s' '${b64(guarded)}' | base64 -d | python3`,
           timeout,
         }),
       },
@@ -115,8 +123,33 @@ const exec = async (python: string, timeout = 45): Promise<any> => {
       throw new CodeToolError("EXEC_INVALID_RESULT");
     }
     try {
-      return JSON.parse(output);
-    } catch {
+      const value = JSON.parse(output);
+      if (value && typeof value === "object" && "__openlabsFailure" in value) {
+        const error = new CodeToolError("EXEC_SCRIPT_FAILED");
+        const allowed = [
+          "EDITOR_IPC_UNAVAILABLE",
+          "CPU_QUOTA_UNAVAILABLE",
+          "CPU_METRICS_INVALID",
+          "INVALID_PATH",
+          "UNSAFE_SYMLINK",
+          "INVALID_WORKSPACE",
+          "RUN_ACTIVE",
+          "RUN_MISSING",
+          "RESOURCE_UNAVAILABLE",
+          "PERMISSION_DENIED",
+          "COMMAND_FAILED",
+          "SCRIPT_FAILED",
+        ];
+        error.reason = allowed.includes(value.__openlabsFailure)
+          ? value.__openlabsFailure
+          : "SCRIPT_FAILED";
+        throw error;
+      }
+      return value;
+    } catch (error) {
+      if (error instanceof CodeToolError) {
+        throw error;
+      }
       throw new CodeToolError("EXEC_INVALID_RESULT");
     }
   } catch (error) {
