@@ -8,10 +8,25 @@ export const sandboxErrorResponse = (
   code: string,
   message: string,
   status: number,
+  details?: { stage?: string; retryAfter?: number },
 ) =>
   Response.json(
-    { error: { code, message } },
-    { status, headers: { "cache-control": "no-store" } },
+    {
+      error: {
+        code,
+        message,
+        ...(details?.stage ? { stage: details.stage } : {}),
+      },
+    },
+    {
+      status,
+      headers: {
+        "cache-control": "no-store",
+        ...(details?.retryAfter
+          ? { "retry-after": String(details.retryAfter) }
+          : {}),
+      },
+    },
   );
 
 export const sandboxRateLimitResponse = (

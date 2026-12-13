@@ -57,6 +57,7 @@ export type ClientErrorCode =
   | "DAILY_QUOTA_EXCEEDED"
   | "RATE_LIMITED"
   | "SANDBOX_BUSY"
+  | "SANDBOX_NOT_RUNNING"
   | "START_TIMEOUT"
   | "SETUP_FAILED"
   | "UPSTREAM_ERROR";
@@ -69,12 +70,15 @@ const ERROR_MESSAGES: Record<ClientErrorCode, string> = {
   RATE_LIMITED:
     "OpenLabs is limiting requests. Wait before reconnecting; daily quota exhaustion is not confirmed.",
   SANDBOX_BUSY: "The OpenLabs sandbox is busy",
+  SANDBOX_NOT_RUNNING: "沙箱尚未运行，请重新连接以启动编辑器。",
   START_TIMEOUT: "The OpenLabs sandbox did not start in time",
   SETUP_FAILED: "VS Code setup in the OpenLabs sandbox failed",
   UPSTREAM_ERROR: "OpenLabs request failed",
 };
 
 export class OpenLabsError extends Error {
+  public stage?: "status" | "start" | "stop" | "setup" | "preview";
+  public retryAfter?: number;
   public readonly code: ClientErrorCode;
   public readonly status: number;
 
@@ -166,6 +170,29 @@ export const createOpenLabsClient = ({
     init: RequestInit = {},
     allowedStatuses: readonly number[] = [],
   ): Promise<unknown> => {
+    const stage = path.endsWith("/exec")
+      ? "setup"
+      : path.endsWith("/preview")
+      ? "preview"
+      : path.endsWith("/stop")
+      ? "stop"
+      : init.method === "POST"
+      ? "start"
+      : "status";
+    const annotate = (error: OpenLabsError, response?: Response) => {
+      error.stage = stage;
+      const raw = response?.headers.get("retry-after");
+      const seconds =
+        raw && /^\d+$/.test(raw)
+          ? Number(raw)
+          : raw
+          ? Math.ceil((Date.parse(raw) - Date.now()) / 1000)
+          : 0;
+      if (Number.isFinite(seconds) && seconds > 0) {
+        error.retryAfter = Math.min(seconds, 86400);
+      }
+      return error;
+    };
     let response: Response;
     try {
       response = await fetchImpl(`${OPENLABS_API_BASE}${path}`, {
@@ -176,7 +203,7 @@ export const createOpenLabsClient = ({
         },
       });
     } catch {
-      throw new OpenLabsError("UPSTREAM_ERROR", 502);
+      throw annotate(new OpenLabsError("UPSTREAM_ERROR", 502));
     }
 
     if (!response.ok && !allowedStatuses.includes(response.status)) {
@@ -188,10 +215,13 @@ export const createOpenLabsClient = ({
             ? payload.error.code
             : null;
         if (code === "DAILY_QUOTA_EXCEEDED") {
-          throw new OpenLabsError("DAILY_QUOTA_EXCEEDED", 429);
+          throw annotate(
+            new OpenLabsError("DAILY_QUOTA_EXCEEDED", 429),
+            response,
+          );
         }
       }
-      throw mapStatusError(response.status);
+      throw annotate(mapStatusError(response.status), response);
     }
     if (allowedStatuses.includes(response.status)) {
       return { allowedStatus: response.status };
@@ -231,8 +261,14 @@ export const createOpenLabsClient = ({
 
   const prepare = async (
     beforeStart?: () => (() => void) | void,
+    refreshOnly = false,
   ): Promise<SandboxPreview> => {
     let state = getSandboxState(await request("/sandbox", { method: "GET" }));
+    if (refreshOnly && state !== "started") {
+      const error = new OpenLabsError("SANDBOX_NOT_RUNNING", 503);
+      error.stage = "status";
+      throw error;
+    }
 
     if (state === "starting" || state === "stopping") {
       for (let attempt = 0; attempt < START_POLL_ATTEMPTS; attempt++) {
@@ -268,8 +304,10 @@ export const createOpenLabsClient = ({
       }
     }
 
-    assertForegroundExecSucceeded(await execute(INSTALL_COMMAND, 45));
-    assertBackgroundExecStarted(await execute(START_COMMAND, 10, true));
+    if (!refreshOnly) {
+      assertForegroundExecSucceeded(await execute(INSTALL_COMMAND, 45));
+      assertBackgroundExecStarted(await execute(START_COMMAND, 10, true));
+    }
 
     const preview = await request("/sandbox/preview", {
       method: "POST",
@@ -295,9 +333,10 @@ export const createOpenLabsClient = ({
     stopSandbox,
     prepareVSCode(
       beforeStart?: () => (() => void) | void,
+      refreshOnly = false,
     ): Promise<SandboxPreview> {
       if (!inFlight) {
-        inFlight = prepare(beforeStart).finally(() => {
+        inFlight = prepare(beforeStart, refreshOnly).finally(() => {
           inFlight = null;
         });
       }

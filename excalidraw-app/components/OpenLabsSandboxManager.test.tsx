@@ -22,6 +22,23 @@ afterEach(() => {
 });
 
 describe("OpenLabsSandboxManager", () => {
+  it("uses confirmed prepare results without another upstream status request", async () => {
+    const fetchMock = vi.fn(async () =>
+      response({ state: "stopped", activeCount: 0 }),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    render(<OpenLabsSandboxManager />);
+    await screen.findByRole("button", { name: /sandbox 0\/1/i });
+    act(() =>
+      window.dispatchEvent(
+        new CustomEvent("openlabs-sandbox-status-changed", {
+          detail: { prepared: true },
+        }),
+      ),
+    );
+    await screen.findByRole("button", { name: /sandbox 1\/1/i });
+    expect(fetchMock).toHaveBeenCalledOnce();
+  });
   it("does not broadcast a stop from an initial inactive snapshot", async () => {
     vi.stubGlobal(
       "fetch",

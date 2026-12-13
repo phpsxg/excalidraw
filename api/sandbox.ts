@@ -11,8 +11,26 @@ import {
 import { authorizeSandboxRequest, sandboxErrorResponse } from "./_sandbox.js";
 
 let prepareInFlight: Promise<SandboxPreview> | null = null;
+let refreshInFlight: Promise<SandboxPreview> | null = null;
 
-const prepareSandbox = (token: string, beforeStart: () => void) => {
+const prepareSandbox = (
+  token: string,
+  beforeStart: () => void,
+  refreshOnly = false,
+) => {
+  if (refreshOnly) {
+    if (prepareInFlight) {
+      return prepareInFlight;
+    }
+    if (!refreshInFlight) {
+      refreshInFlight = createOpenLabsClient({ token })
+        .prepareVSCode(undefined, true)
+        .finally(() => {
+          refreshInFlight = null;
+        });
+    }
+    return refreshInFlight;
+  }
   if (!prepareInFlight) {
     prepareInFlight = createOpenLabsClient({ token })
       .prepareVSCode(beforeStart)
@@ -67,17 +85,39 @@ export default {
     }
 
     try {
-      const preview = await prepareSandbox(access.token, () => {
-        const key = `sandbox-start:${getClientAddress(request)}`;
-        const rate = consumeRateLimit(key, {
-          limit: 3,
-          windowMs: 10 * 60 * 1000,
-        });
-        if (!rate.allowed) {
-          throw new SandboxRateLimitError(rate.retryAfter);
+      const body = await request.text();
+      let refreshOnly = false;
+      if (body) {
+        try {
+          const value = JSON.parse(body);
+          if (value?.action !== undefined && value.action !== "refresh") {
+            throw new Error();
+          }
+          // Legacy callers may send ignored fields; only this fixed action is read.
+          refreshOnly = value?.action === "refresh";
+        } catch {
+          return sandboxErrorResponse(
+            "INVALID_REQUEST",
+            "Invalid sandbox action",
+            400,
+          );
         }
-        return () => releaseRateLimit(key, rate.resetAt);
-      });
+      }
+      const preview = await prepareSandbox(
+        access.token,
+        () => {
+          const key = `sandbox-start:${getClientAddress(request)}`;
+          const rate = consumeRateLimit(key, {
+            limit: 3,
+            windowMs: 10 * 60 * 1000,
+          });
+          if (!rate.allowed) {
+            throw new SandboxRateLimitError(rate.retryAfter);
+          }
+          return () => releaseRateLimit(key, rate.resetAt);
+        },
+        refreshOnly,
+      );
       if (!isValidPreview(preview)) {
         return sandboxErrorResponse(
           "UPSTREAM_ERROR",
@@ -91,7 +131,12 @@ export default {
       );
     } catch (error) {
       if (error instanceof OpenLabsError) {
-        return sandboxErrorResponse(error.code, error.message, error.status);
+        return sandboxErrorResponse(
+          error.code,
+          error.message,
+          error.status,
+          error,
+        );
       }
       if (error instanceof SandboxRateLimitError) {
         return Response.json(

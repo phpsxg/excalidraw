@@ -82,6 +82,7 @@ export const OpenLabsVSCodeEmbed = ({
 }) => {
   const hostRef = useRef<HTMLDivElement>(null);
   const prepareController = useRef<AbortController | null>(null);
+  const refreshOnly = useRef(false);
   const [attempt, setAttempt] = useState(0);
   const [state, setState] = useState<LoadState>({ status: "loading" });
   const [accessCode, setAccessCode] = useState("");
@@ -104,6 +105,7 @@ export const OpenLabsVSCodeEmbed = ({
       return;
     }
     const onStopped = () => {
+      refreshOnly.current = false;
       prepareController.current?.abort();
       setState({ status: "stopped" });
     };
@@ -142,6 +144,12 @@ export const OpenLabsVSCodeEmbed = ({
 
         const response = await fetch("/api/sandbox", {
           method: "POST",
+          ...(refreshOnly.current
+            ? {
+                headers: { "content-type": "application/json" },
+                body: JSON.stringify({ action: "refresh" }),
+              }
+            : {}),
           signal: controller.signal,
         });
         if (controller.signal.aborted) {
@@ -153,6 +161,11 @@ export const OpenLabsVSCodeEmbed = ({
             .json()
             .catch(() => null);
           if (!mounted || controller.signal.aborted) {
+            return;
+          }
+          if (payload?.error?.code === "SANDBOX_NOT_RUNNING") {
+            refreshOnly.current = false;
+            setState({ status: "stopped" });
             return;
           }
           if (payload?.error?.code === "DAILY_QUOTA_EXCEEDED") {
@@ -172,6 +185,21 @@ export const OpenLabsVSCodeEmbed = ({
               Number.isFinite(seconds) && seconds > 0 ? Math.ceil(seconds) : 60,
             );
           }
+          const stages: Record<string, string> = {
+            status: "查询沙箱状态",
+            start: "启动沙箱",
+            setup: "准备编辑器",
+            preview: "获取编辑器地址",
+          };
+          const stage =
+            typeof payload?.error?.stage === "string"
+              ? stages[payload.error.stage]
+              : undefined;
+          if (stage) {
+            throw new Error(
+              `${stage}失败：${await readErrorMessage(response)}`,
+            );
+          }
           throw new Error(await readErrorMessage(response));
         }
         const preview = (await response.json()) as {
@@ -185,11 +213,15 @@ export const OpenLabsVSCodeEmbed = ({
           throw new Error(DEFAULT_ERROR);
         }
         if (mounted && !controller.signal.aborted) {
+          refreshOnly.current = true;
           setState({ status: "ready", url: preview.url });
           const ownerWindow = hostRef.current?.ownerDocument.defaultView;
           if (ownerWindow) {
             ownerWindow.dispatchEvent(
-              new ownerWindow.Event(OPENLABS_SANDBOX_STATUS_CHANGED_EVENT),
+              new ownerWindow.CustomEvent(
+                OPENLABS_SANDBOX_STATUS_CHANGED_EVENT,
+                { detail: { prepared: true } },
+              ),
             );
           }
         }
@@ -240,10 +272,14 @@ export const OpenLabsVSCodeEmbed = ({
     },
     [accessCode],
   );
-  const handlePreviewFailure = useCallback(
-    () => setState({ status: "error", message: PREVIEW_ERROR }),
-    [],
-  );
+  const handlePreviewFailure = useCallback(() => {
+    refreshOnly.current = false;
+    setState({ status: "error", message: PREVIEW_ERROR });
+  }, []);
+  const repairEditor = useCallback(() => {
+    refreshOnly.current = false;
+    setAttempt((value) => value + 1);
+  }, []);
 
   if (state.status === "ready") {
     return (
@@ -265,6 +301,9 @@ export const OpenLabsVSCodeEmbed = ({
           <p>
             可先重新连接刷新地址，或新窗口打开。若仍无法加载，请提供浏览器控制台中的失败请求地址和状态码，以便定位网络或代理问题。
           </p>
+          <button type="button" onClick={repairEditor}>
+            重新准备编辑器
+          </button>
         </details>
         <PreviewFrame
           elementId={element.id}

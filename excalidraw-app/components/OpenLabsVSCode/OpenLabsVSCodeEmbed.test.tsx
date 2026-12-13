@@ -228,7 +228,7 @@ describe("OpenLabsVSCodeEmbed", () => {
   it("offers retry when the preview iframe expires or fails", async () => {
     vi.stubGlobal(
       "fetch",
-      vi.fn().mockResolvedValue(
+      vi.fn().mockImplementation(async () =>
         response({
           url: "https://preview.example.test/session",
           expiresAt: "2026-12-02T12:00:00.000Z",
@@ -255,6 +255,9 @@ describe("OpenLabsVSCodeEmbed", () => {
     expect(
       await screen.findByRole("button", { name: /retry/i }),
     ).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /retry/i }));
+    await screen.findByTitle("OpenLabs VS Code");
+    expect(vi.mocked(fetch).mock.calls[3][1]?.body).toBeUndefined();
   });
 
   it("removes the standalone link when the sandbox stops", async () => {
@@ -301,6 +304,9 @@ describe("OpenLabsVSCodeEmbed", () => {
       "/api/access",
       "/api/sandbox",
     ]);
+    expect(fetchMock.mock.calls[3][1]).toMatchObject({
+      body: JSON.stringify({ action: "refresh" }),
+    });
     expect(screen.getByText(/控制台.*失败请求地址/)).toBeInTheDocument();
     const iframe = screen.getByTitle("OpenLabs VS Code");
     expect(iframe).toHaveAttribute(

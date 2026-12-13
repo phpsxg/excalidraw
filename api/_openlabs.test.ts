@@ -28,6 +28,42 @@ const createFetch = (responses: Response[]) =>
   });
 
 describe("createOpenLabsClient", () => {
+  it("never starts a stopped sandbox during a preview refresh", async () => {
+    const fetchImpl = createFetch([
+      jsonResponse({ sandbox: { state: "stopped" } }),
+    ]);
+    await expect(
+      createOpenLabsClient({ token: "secret", fetchImpl }).prepareVSCode(
+        undefined,
+        true,
+      ),
+    ).rejects.toMatchObject({ code: "SANDBOX_NOT_RUNNING" });
+    expect(fetchImpl).toHaveBeenCalledOnce();
+  });
+  it("refreshes a preview without reinstalling or starting the editor", async () => {
+    const fetchImpl = createFetch([
+      startedResponses()[0],
+      startedResponses()[3],
+    ]);
+    await createOpenLabsClient({ token: "secret", fetchImpl }).prepareVSCode(
+      undefined,
+      true,
+    );
+    expect(fetchImpl).toHaveBeenCalledTimes(2);
+    expect(
+      fetchImpl.mock.calls.some(([url]) => String(url).endsWith("/exec")),
+    ).toBe(false);
+  });
+  it("preserves safe failed operation and upstream cooldown", async () => {
+    const r = jsonResponse({}, 429);
+    r.headers.set("retry-after", "120");
+    await expect(
+      createOpenLabsClient({
+        token: "secret",
+        fetchImpl: createFetch([r]),
+      }).prepareVSCode(),
+    ).rejects.toMatchObject({ stage: "status", retryAfter: 120 });
+  });
   it("does not start a sandbox when its state is unrecognized", async () => {
     const fetchImpl = createFetch([
       jsonResponse({ sandbox: { state: "unavailable" } }),

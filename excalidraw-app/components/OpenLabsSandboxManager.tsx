@@ -137,15 +137,28 @@ export const OpenLabsSandboxManager = () => {
       return;
     }
     ownerWindow.addEventListener("focus", refresh);
+    const onChanged = (event: Event) => {
+      if ((event as CustomEvent).detail?.prepared === true) {
+        generation.current++;
+        refreshTask.current = null;
+        previousActiveCount.current = 1;
+        setStatus({ state: "started", activeCount: 1 });
+        setLoading(false);
+        setError("");
+        setLocked(false);
+      } else {
+        void refresh();
+      }
+    };
     ownerWindow.addEventListener(
       OPENLABS_SANDBOX_STATUS_CHANGED_EVENT,
-      refresh,
+      onChanged,
     );
     return () => {
       ownerWindow.removeEventListener("focus", refresh);
       ownerWindow.removeEventListener(
         OPENLABS_SANDBOX_STATUS_CHANGED_EVENT,
-        refresh,
+        onChanged,
       );
     };
   }, [refresh]);

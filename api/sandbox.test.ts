@@ -148,6 +148,34 @@ describe("POST /api/sandbox", () => {
     });
   });
 
+  it("routes refresh to preview-only preparation", async () => {
+    mocks.prepareVSCode.mockResolvedValue({
+      url: "https://preview.example.test/session",
+      expiresAt: "2026-12-13T12:00:00Z",
+    });
+    const result = await handler.fetch(
+      authorizedRequest("https://example.test/api/sandbox", {
+        method: "POST",
+        body: JSON.stringify({ action: "refresh" }),
+      }),
+    );
+    expect(result.status).toBe(200);
+    expect(mocks.prepareVSCode).toHaveBeenCalledWith(undefined, true);
+  });
+  it("returns safe failure stage and Retry-After", async () => {
+    const error = new OpenLabsError("RATE_LIMITED", 429);
+    error.stage = "preview";
+    error.retryAfter = 120;
+    mocks.prepareVSCode.mockRejectedValue(error);
+    const result = await handler.fetch(
+      authorizedRequest("https://example.test/api/sandbox", { method: "POST" }),
+    );
+    expect(result.headers.get("retry-after")).toBe("120");
+    expect(await result.json()).toMatchObject({
+      error: { stage: "preview", code: "RATE_LIMITED" },
+    });
+  });
+
   it.each([
     ["UNAUTHORIZED", 401],
     ["ACCOUNT_NOT_ELIGIBLE", 403],
