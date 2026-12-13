@@ -216,7 +216,7 @@ describe("createOpenLabsClient", () => {
   it.each([
     [401, "UNAUTHORIZED"],
     [403, "ACCOUNT_NOT_ELIGIBLE"],
-    [429, "RATE_LIMITED"],
+    [429, "DAILY_QUOTA_EXCEEDED"],
     [503, "SANDBOX_BUSY"],
     [500, "UPSTREAM_ERROR"],
   ] as const)("maps upstream status %s to %s", async (status, code) => {

@@ -1,5 +1,9 @@
 # AI Builder Lesson 2 任务记录
 
+## 2026-12-13 纠正上游 429 额度含义
+
+真实提示已定位为启动沙箱阶段上游 429。重新核对 L1 任务书第 3 页/中文第 7 页表 3，平台合同明确 429=当天累计 3 小时开机额度用尽，UTC 00:00/北京时间 08:00 重置；之前按通用 HTTP 限流语义要求明确机器码才判定额度耗尽的变更不符合该合同。现恢复上游 429→DAILY_QUOTA_EXCEEDED，保留网站自身 RATE_LIMITED 的请求频率限制，两者分别处理。额度耗尽页面说明累计开机时长、重置时间、重建不清零，不再显示 60 秒重试。相关 54 项回归通过，API 类型检查、ESLint、生产构建通过。未读取账号实际用量，不声称得到了平台后台的计时明细。
+
 ## 2026-12-13 工作台状态服务端持久化
 
 用户截图明确 Restricted Mode 导致 Python 扩展禁用，信任文件夹后恢复运行按钮，但刷新仍重复提示。查阅 coder/code-server v4.146.0 的 patches/remote-storage.diff 与 src/node/cli.ts，确认固定版本原生支持 --enable-remote-storage，可将工作台状态由浏览器 IndexedDB 改为服务端存储；仅固定 HOME 并不启用此机制。现显式设置 --enable-remote-storage、固定 --user-data-dir 与 --extensions-dir，code_open 使用相同目录。未禁用工作区信任、未预先授予其它目录信任。

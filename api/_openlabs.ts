@@ -84,7 +84,8 @@ const ERROR_MESSAGES: Record<ClientErrorCode, string> = {
   CONFIGURATION_ERROR: "OpenLabs token is not configured",
   UNAUTHORIZED: "OpenLabs rejected the configured token",
   ACCOUNT_NOT_ELIGIBLE: "This OpenLabs account cannot use a sandbox",
-  DAILY_QUOTA_EXCEEDED: "The OpenLabs daily sandbox quota is exhausted",
+  DAILY_QUOTA_EXCEEDED:
+    "今日沙箱运行额度已用尽（每天累计 3 小时），北京时间每天 08:00 重置。停止或重建沙箱不会重置额度。",
   RATE_LIMITED:
     "OpenLabs is limiting requests. Wait before reconnecting; daily quota exhaustion is not confirmed.",
   SANDBOX_BUSY: "The OpenLabs sandbox is busy",
@@ -118,7 +119,9 @@ const mapStatusError = (status: number) => {
     case 403:
       return new OpenLabsError("ACCOUNT_NOT_ELIGIBLE", 403);
     case 429:
-      return new OpenLabsError("RATE_LIMITED", 429);
+      // Builder sandbox contract: upstream 429 means daily runtime quota.
+      // Our own request-frequency limiter is handled separately in sandbox.ts.
+      return new OpenLabsError("DAILY_QUOTA_EXCEEDED", 429);
     case 503:
       return new OpenLabsError("SANDBOX_BUSY", 503);
     default:

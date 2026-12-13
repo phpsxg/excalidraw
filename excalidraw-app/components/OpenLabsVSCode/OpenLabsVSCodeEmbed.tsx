@@ -174,7 +174,7 @@ export const OpenLabsVSCodeEmbed = ({
                 status: "error",
                 quota: true,
                 message:
-                  "今日沙箱额度已用尽。请等待额度恢复；画布中的 VS Code 卡片会保留。",
+                  "今日沙箱额度已用尽（每天累计运行 3 小时），北京时间每天 08:00 重置。停止或重建不会重置额度，画布卡片会保留。",
               });
             }
             return;
