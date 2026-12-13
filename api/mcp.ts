@@ -1,6 +1,8 @@
 import { createHash, timingSafeEqual } from "node:crypto";
 
 import { callTool, tools } from "./_board-core.js";
+import { CodeToolError } from "./_code-tools.js";
+import { OpenLabsError } from "./_openlabs.js";
 const headers = { "cache-control": "no-store" };
 const digest = (text: string) => createHash("sha256").update(text).digest();
 export default {
@@ -104,8 +106,23 @@ export default {
             {
               type: "text",
               text:
-                failure instanceof Error &&
-                failure.message === "Sandbox CPU busy or unavailable"
+                failure instanceof CodeToolError
+                  ? JSON.stringify({
+                      code: failure.code,
+                      stage: "sandbox_exec",
+                      httpStatus: failure.httpStatus,
+                      message:
+                        "沙箱执行未成功。不要根据耗时推测原因，也不要声称命令已经运行。",
+                    })
+                  : failure instanceof OpenLabsError
+                  ? JSON.stringify({
+                      code: failure.code,
+                      stage: failure.stage,
+                      retryAfter: failure.retryAfter,
+                      message: failure.message,
+                    })
+                  : failure instanceof Error &&
+                    failure.message === "Sandbox CPU busy or unavailable"
                   ? "CPU_BUSY: Sandbox CPU busy or unavailable; retry later."
                   : "Tool failed. Check arguments and server configuration.",
             },

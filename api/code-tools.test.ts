@@ -2,6 +2,31 @@ import { afterEach, expect, it, vi } from "vitest";
 
 import { executeCodeTool } from "./_code-tools";
 
+it("reads the documented sandbox result field", async () => {
+  process.env.OPENLABS_TOKEN = "test-only-token";
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async () =>
+      Response.json({ exitCode: 0, result: JSON.stringify({ written: true }) }),
+    ),
+  );
+  await expect(
+    executeCodeTool("code_write", { path: "fib.py", content: "print(1)" }),
+  ).resolves.toEqual({ written: true });
+});
+it("keeps HTTP failures distinct without leaking upstream bodies", async () => {
+  process.env.OPENLABS_TOKEN = "test-only-token";
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async () => new Response("private-upstream-text", { status: 429 })),
+  );
+  await expect(executeCodeTool("machine_status", {})).rejects.toMatchObject({
+    code: "EXEC_HTTP",
+    httpStatus: 429,
+    message: "EXEC_HTTP",
+  });
+});
+
 afterEach(() => vi.unstubAllGlobals());
 it("rejects traversal before contacting the sandbox", async () => {
   const request = vi.fn();

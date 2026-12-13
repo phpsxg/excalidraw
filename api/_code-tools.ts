@@ -5,6 +5,19 @@ import { createOpenLabsClient } from "./_openlabs.js";
 const ROOT = "/tmp/openlabs-workspace";
 const b64 = (value: string) => Buffer.from(value).toString("base64");
 const fail = () => new Error("Sandbox operation unavailable");
+export class CodeToolError extends Error {
+  constructor(
+    public code:
+      | "EXEC_HTTP"
+      | "EXEC_SCRIPT_FAILED"
+      | "EXEC_INVALID_RESULT"
+      | "EXEC_TIMEOUT"
+      | "EXEC_NETWORK",
+    public httpStatus?: number,
+  ) {
+    super(code);
+  }
+}
 export const codeTools = [
   {
     name: "editor_setup",
@@ -78,15 +91,44 @@ const exec = async (python: string, timeout = 45): Promise<any> => {
       },
     );
     if (!response.ok) {
-      throw fail();
+      throw new CodeToolError("EXEC_HTTP", response.status);
     }
-    const result = await response.json();
-    if (result.exitCode !== 0 || typeof result.stdout !== "string") {
-      throw fail();
+    let result;
+    try {
+      result = await response.json();
+    } catch {
+      throw new CodeToolError("EXEC_INVALID_RESULT");
     }
-    return JSON.parse(result.stdout);
-  } catch {
-    throw fail();
+    if (
+      !result ||
+      typeof result !== "object" ||
+      !Number.isInteger(result.exitCode)
+    ) {
+      throw new CodeToolError("EXEC_INVALID_RESULT");
+    }
+    if (result.exitCode !== 0) {
+      throw new CodeToolError("EXEC_SCRIPT_FAILED");
+    }
+    const output =
+      typeof result.result === "string" ? result.result : result.stdout;
+    if (typeof output !== "string") {
+      throw new CodeToolError("EXEC_INVALID_RESULT");
+    }
+    try {
+      return JSON.parse(output);
+    } catch {
+      throw new CodeToolError("EXEC_INVALID_RESULT");
+    }
+  } catch (error) {
+    if (error instanceof CodeToolError) {
+      throw error;
+    }
+    throw new CodeToolError(
+      error instanceof Error &&
+      (error.name === "TimeoutError" || error.name === "AbortError")
+        ? "EXEC_TIMEOUT"
+        : "EXEC_NETWORK",
+    );
   }
 };
 

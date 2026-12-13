@@ -294,6 +294,17 @@
     }
   }
   .ba-message {
+    p {
+      user-select: text;
+      cursor: text;
+    }
+    .ba-copy {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      font-size: 12px;
+      margin-top: 6px;
+    }
     margin-bottom: 14px;
     > span {
       display: block;

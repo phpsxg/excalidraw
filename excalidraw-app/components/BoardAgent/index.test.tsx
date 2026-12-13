@@ -44,6 +44,20 @@ async function send() {
   });
   fireEvent.click(screen.getByRole("button", { name: "发送" }));
 }
+it("copies the complete assistant answer", async () => {
+  setup();
+  const writeText = vi.fn().mockResolvedValue(undefined);
+  Object.defineProperty(window.navigator, "clipboard", {
+    configurable: true,
+    value: { writeText },
+  });
+  render(<BoardAgent api={api} ready={false} />);
+  await unlock();
+  await send();
+  fireEvent.click(await screen.findByRole("button", { name: "复制回答" }));
+  await screen.findByText("已复制");
+  expect(writeText).toHaveBeenCalledWith("你好");
+});
 it("locks until unlock, posts only accessCode and then chats", async () => {
   const fetch = setup();
   render(<BoardAgent api={api} ready={false} />);

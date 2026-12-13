@@ -26,6 +26,32 @@ function FontSync({
   return null;
 }
 type Message = { role: "user" | "assistant"; content: string };
+function CopyAnswer({ text }: { text: string }) {
+  const [status, setStatus] = useState("");
+  return (
+    <div className="ba-copy">
+      <button
+        type="button"
+        aria-label="复制回答"
+        onClick={async (event) => {
+          const view = event.currentTarget.ownerDocument.defaultView;
+          try {
+            if (!view?.navigator.clipboard?.writeText) {
+              throw new Error();
+            }
+            await view.navigator.clipboard.writeText(text);
+            setStatus("已复制");
+          } catch {
+            setStatus("复制失败，请选中文字复制");
+          }
+        }}
+      >
+        复制回答
+      </button>
+      <span role="status">{status}</span>
+    </div>
+  );
+}
 export function BoardAgent({
   api,
   ready,
@@ -389,6 +415,9 @@ export function BoardAgent({
                       >
                         <span>{m.role === "user" ? "你" : "白板助教"}</span>
                         <p>{m.content}</p>
+                        {m.role === "assistant" && (
+                          <CopyAnswer text={m.content} />
+                        )}
                       </div>
                     ))
                   )}
