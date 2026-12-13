@@ -93,7 +93,9 @@ const exec = async (python: string, timeout = 45): Promise<any> => {
           "content-type": "application/json",
         },
         body: JSON.stringify({
-          command: `printf '%s' '${b64(guarded)}' | base64 -d | python3`,
+          command: `printf '%s' '${b64(
+            guarded,
+          )}' | base64 -d | /usr/bin/python3`,
           timeout,
         }),
       },

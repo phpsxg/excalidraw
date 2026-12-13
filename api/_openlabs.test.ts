@@ -28,6 +28,53 @@ const createFetch = (responses: Response[]) =>
   });
 
 describe("createOpenLabsClient", () => {
+  it("preserves JSONC user settings while bootstrapping Python", async () => {
+    const { mkdtempSync, writeFileSync, readFileSync, rmSync } = await import(
+      "node:fs"
+    );
+    const { tmpdir } = await import("node:os");
+    const { join } = await import("node:path");
+    const { execFileSync } = await import("node:child_process");
+    const directory = mkdtempSync(join(tmpdir(), "openlabs-settings-"));
+    const path = join(directory, "settings.json");
+    const original = '{// comment\n"editor.fontSize":18,\n}';
+    writeFileSync(path, original);
+    try {
+      const fetchImpl = createFetch(startedResponses());
+      await createOpenLabsClient({
+        token: "secret",
+        fetchImpl,
+      }).prepareVSCode();
+      const command = JSON.parse(
+        String(fetchImpl.mock.calls[1][1]?.body),
+      ).command;
+      const source = command
+        .match(
+          /<<'OPENLABS_PYTHON_SETTINGS'\n([\s\S]*?)\nOPENLABS_PYTHON_SETTINGS/,
+        )[1]
+        .replace(
+          "/tmp/openlabs-workspace/.home/.local/share/code-server/User/settings.json",
+          path.replaceAll("\\", "/"),
+        );
+      execFileSync("python", ["-c", source]);
+      expect(readFileSync(path, "utf8")).toBe(original);
+    } finally {
+      rmSync(directory, { recursive: true, force: true });
+    }
+  });
+  it("bootstraps a fixed system Python before preparing the editor", async () => {
+    const fetchImpl = createFetch(startedResponses());
+    await createOpenLabsClient({ token: "secret", fetchImpl }).prepareVSCode();
+    const install = JSON.parse(
+      String(fetchImpl.mock.calls[1][1]?.body),
+    ).command;
+    expect(install).toContain("[ ! -x /usr/bin/python3 ]");
+    expect(install).toContain("python3 python3-venv tmux");
+    expect(install).toContain("python.defaultInterpreterPath");
+    expect(install.indexOf("apt-get install")).toBeLessThan(
+      install.indexOf("/usr/bin/python3 -"),
+    );
+  });
   it("never starts a stopped sandbox during a preview refresh", async () => {
     const fetchImpl = createFetch([
       jsonResponse({ sandbox: { state: "stopped" } }),

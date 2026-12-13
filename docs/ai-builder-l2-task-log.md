@@ -1,5 +1,11 @@
 # AI Builder Lesson 2 任务记录
 
+## 2026-12-13 Python 引导安装
+
+用户终端确认 python3 command not found，解释器路径问题得到实证；不能再假定镜像预装 Python。固定 INSTALL_COMMAND 先检查 /usr/bin/python3 与 tmux，缺失时以 sudo -n + apt-get 安装 python3/python3-venv/tmux，再使用系统 Python 配置默认解释器并准备 code-server。代码工具统一使用 /usr/bin/python3，避免依赖各请求或终端不同的 PATH。未自动建立 venv/conda，也未强制启用扩展。
+
+已有可执行默认解释器和主题设置保留；JSONC 或非对象设置跳过合并、文件原样保留，防止严格 JSON 解析阻断 VS Code。新增真实本机 Python 配置脚本回归验证 JSONC 保留。相关 175 项回归通过，新增设置回归后 23 项 _openlabs 测试通过，API 类型检查与 ESLint 通过；独立审查无剩余阻塞。APT 冷启动仍共享现有 45 秒预算，真实安装及终端 Python 可用性需要线上“重新准备编辑器”后验证；不声称已在用户沙箱安装成功。
+
 ## 2026-12-13 远端脚本失败细分与代码正文保护
 
 真实反馈 editor_setup 成功，但 code_open 与 machine_status 为 EXEC_SCRIPT_FAILED，尚未确定各自远端根因。生成的 Python 脚本现以固定异常映射返回安全原因，TS 再次校验白名单，MCP 附 reason；不回传 traceback、原始错误、命令或路径。CPU 检查仍失败关闭，路径/软链接保护保留。Windows junction 可能由解析后路径校验拦截，测试同时验证拒绝原因及外部文件未写入。
