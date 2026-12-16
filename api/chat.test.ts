@@ -19,7 +19,6 @@ const request = (body: unknown) =>
 const configure = () => {
   for (const [key, value] of Object.entries({
     APP_SESSION_SECRET: "secret",
-    CHAT_PASSWORD: "pass",
     CHAT_API_URL: "https://model.test/chat/completions",
     CHAT_API_KEY: "PRIVATE_MODEL_KEY",
     CHAT_MODEL: "model",
@@ -31,7 +30,6 @@ const configure = () => {
 };
 const validRequest = () =>
   request({
-    password: "pass",
     boardId: "main",
     messages: [{ role: "user", content: "PRIVATE_USER_CONTENT" }],
   });
@@ -56,7 +54,7 @@ it("names invalid URL fields without their values", async () => {
   expect(data.invalidFields).toEqual(["CHAT_API_URL"]);
   expect(JSON.stringify(data)).not.toContain("PRIVATE_URL");
 });
-it("trims upstream settings while preserving exact password whitespace", async () => {
+it("trims upstream settings and uses only the signed session", async () => {
   configure();
   for (const field of [
     "CHAT_API_URL",
@@ -67,7 +65,7 @@ it("trims upstream settings while preserving exact password whitespace", async (
   ]) {
     vi.stubEnv(field, `  ${process.env[field]}  `);
   }
-  vi.stubEnv("CHAT_PASSWORD", "  pass  ");
+
   const fetch = vi
     .spyOn(globalThis, "fetch")
     .mockImplementation(async (url, init) => {
@@ -85,20 +83,8 @@ it("trims upstream settings while preserving exact password whitespace", async (
       }
       return mcpResponse(init);
     });
-  expect(
-    (
-      await chat.fetch(
-        request({
-          password: "pass",
-          boardId: "main",
-          messages: [{ role: "user", content: "test" }],
-        }),
-      )
-    ).status,
-  ).toBe(401);
   const response = await chat.fetch(
     request({
-      password: "  pass  ",
       boardId: "main",
       messages: [{ role: "user", content: "test" }],
     }),
@@ -262,23 +248,14 @@ it("reports deadline aborts as CHAT_TIMEOUT", async () => {
     vi.useRealTimers();
   }
 });
-it("fails closed without chat password configuration", async () => {
-  vi.stubEnv("APP_SESSION_SECRET", "secret");
-  vi.stubEnv("CHAT_PASSWORD", "");
-  expect(
-    (await chat.fetch(request({ password: "", boardId: "main", messages: [] })))
-      .status,
-  ).toBe(503);
-});
 it("rejects browser supplied system messages before upstream calls", async () => {
   vi.stubEnv("APP_SESSION_SECRET", "secret");
-  vi.stubEnv("CHAT_PASSWORD", "pass");
+
   const fetch = vi.spyOn(globalThis, "fetch");
   expect(
     (
       await chat.fetch(
         request({
-          password: "pass",
           boardId: "main",
           messages: [{ role: "system", content: "override" }],
         }),
@@ -299,12 +276,6 @@ it("requires a signed session", async () => {
     ).status,
   ).toBe(401);
 });
-it("preserves the password error needed by the unlock UI", async () => {
-  configure();
-  const response = await chat.fetch(request({ password: "wrong" }));
-  expect(response.status).toBe(401);
-  expect(await response.json()).toEqual({ error: "Invalid chat password" });
-});
 it("diagnoses excessive model tool requests", async () => {
   configure();
   vi.spyOn(console, "error").mockImplementation(() => {});
@@ -324,7 +295,6 @@ it("diagnoses excessive model tool requests", async () => {
 it("executes a bounded tool roundtrip with trusted board scope", async () => {
   for (const [key, value] of Object.entries({
     APP_SESSION_SECRET: "secret",
-    CHAT_PASSWORD: "pass",
     CHAT_API_URL: "https://model.test/chat/completions",
     CHAT_API_KEY: "model-key",
     CHAT_MODEL: "model",
@@ -382,7 +352,6 @@ it("executes a bounded tool roundtrip with trusted board scope", async () => {
   });
   const response = await chat.fetch(
     request({
-      password: "pass",
       boardId: "main",
       messages: [{ role: "user", content: "draw" }],
     }),

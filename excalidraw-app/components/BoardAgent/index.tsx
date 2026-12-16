@@ -7,7 +7,10 @@ import {
 import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 import type { ExcalidrawElement } from "@excalidraw/element/types";
 
-import { OPENLABS_SANDBOX_MANAGER_TOGGLED_EVENT } from "../OpenLabsSandboxEvents";
+import {
+  OPENLABS_ACCESS_UNLOCKED_EVENT,
+  OPENLABS_SANDBOX_MANAGER_TOGGLED_EVENT,
+} from "../OpenLabsSandboxEvents";
 
 import { boardSkeletons, preserveManual } from "./scene";
 import "./style.scss";
@@ -85,7 +88,6 @@ export function BoardAgent({
   const [accessCode, setAccessCode] = useState("");
   const [collapsed, setCollapsed] = useState(false);
   const [unlocking, setUnlocking] = useState(false);
-  const [password, setPassword] = useState("");
   const [input, setInput] = useState("");
   const [messages, setMessages] = useState<Message[]>([]);
   const [busy, setBusy] = useState(false);
@@ -95,6 +97,14 @@ export function BoardAgent({
   const [cards, setCards] = useState<Array<{ id: string; text?: string }>>([]);
   useEffect(() => {
     let active = true;
+    const view = root.current?.ownerDocument.defaultView;
+    const onUnlocked = () => {
+      active = false;
+      setAccessCode("");
+      setError("");
+      setAccess("open");
+    };
+    view?.addEventListener(OPENLABS_ACCESS_UNLOCKED_EVENT, onUnlocked);
     void fetch("/api/access")
       .then((response) => {
         if (active) {
@@ -112,6 +122,7 @@ export function BoardAgent({
       });
     return () => {
       active = false;
+      view?.removeEventListener(OPENLABS_ACCESS_UNLOCKED_EVENT, onUnlocked);
     };
   }, []);
   async function unlock() {
@@ -137,6 +148,8 @@ export function BoardAgent({
       }
       setAccessCode("");
       setAccess("open");
+      const view = root.current?.ownerDocument.defaultView;
+      view?.dispatchEvent(new view.Event(OPENLABS_ACCESS_UNLOCKED_EVENT));
     } catch (e) {
       setError(e instanceof Error ? e.message : "解锁失败，请重试。");
     } finally {
@@ -230,7 +243,7 @@ export function BoardAgent({
     };
   }, [api, ready, access]);
   async function send() {
-    if (busy || access !== "open" || !password || !input.trim()) {
+    if (busy || access !== "open" || !input.trim()) {
       return;
     }
     const history: Message[] = [
@@ -245,21 +258,16 @@ export function BoardAgent({
         headers: { "content-type": "application/json" },
         body: JSON.stringify({
           boardId: "main",
-          password,
           messages: history.slice(-40),
         }),
       });
       const data = await response.json();
       if (!response.ok) {
-        if (response.status === 401 && data.error !== "Invalid chat password") {
+        if (response.status === 401) {
           setAccess("locked");
           throw new Error("访问已过期，请重新解锁白板。您的问题已保留。");
         }
-        throw new Error(
-          data.error === "Invalid chat password"
-            ? "对话密码不正确，请重新输入。"
-            : chatErrorMessage(data, response.status),
-        );
+        throw new Error(chatErrorMessage(data, response.status));
       }
       setInput("");
       setMessages([...history, { role: "assistant", content: data.content }]);
@@ -371,21 +379,6 @@ export function BoardAgent({
                   </span>
                   <span>main</span>
                 </div>
-                <div className="ba-password">
-                  <label>
-                    对话密码
-                    <input
-                      type="password"
-                      autoComplete="off"
-                      value={password}
-                      onChange={(e) => setPassword(e.target.value)}
-                      placeholder="输入对话密码"
-                    />
-                  </label>
-                  <small>
-                    用于调用 AI 服务，与白板访问码不同；仅在本次页面中使用。
-                  </small>
-                </div>
                 <div className="board-messages" aria-live="polite">
                   {messages.length === 0 ? (
                     <div className="ba-intro">
@@ -454,7 +447,7 @@ export function BoardAgent({
                   <span>与白板一起思考</span>
                   <button
                     className="ba-primary"
-                    disabled={busy || !input.trim() || !password}
+                    disabled={busy || !input.trim()}
                   >
                     {busy ? "思考中…" : "发送"}
                     <span aria-hidden="true"> ↑</span>

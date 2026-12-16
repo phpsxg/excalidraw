@@ -8,6 +8,7 @@ import {
   getClientAddress,
   hasAccessSession,
 } from "./_access.js";
+import { redis } from "./_board-core.js";
 
 const noStore = { "cache-control": "no-store" };
 
@@ -15,7 +16,8 @@ const jsonError = (code: string, message: string, status: number) =>
   Response.json({ error: { code, message } }, { status, headers: noStore });
 
 const hasValidConfiguration = (accessCode: string, sessionSecret: string) =>
-  accessCode.length >= 16 && sessionSecret.length >= 32;
+  (/^[0-9]{4}$/.test(accessCode) || accessCode.length >= 16) &&
+  sessionSecret.length >= 32;
 
 export default {
   async fetch(request: Request): Promise<Response> {
@@ -49,7 +51,29 @@ export default {
       limit: 5,
       windowMs: 15 * 60 * 1000,
     });
-    if (!rate.allowed) {
+    let retryAfter = rate.retryAfter;
+    if (rate.allowed && /^[0-9]{4}$/.test(accessCode)) {
+      try {
+        // All instances and client addresses share the PIN attempt budget.
+        const wait = await redis([
+          "EVAL",
+          "local n=redis.call('INCR',KEYS[1]); if n==1 then redis.call('EXPIRE',KEYS[1],3600) end; if n>10 then return math.max(1,redis.call('TTL',KEYS[1])) end; return 0",
+          1,
+          "lesson2:access:pin-attempts",
+        ]);
+        if (!Number.isInteger(wait) || wait < 0) {
+          throw new Error("Invalid attempt counter");
+        }
+        retryAfter = wait;
+      } catch {
+        return jsonError(
+          "ACCESS_UNAVAILABLE",
+          "Access verification unavailable",
+          503,
+        );
+      }
+    }
+    if (retryAfter > 0) {
       return new Response(
         JSON.stringify({
           error: {
@@ -62,7 +86,7 @@ export default {
           headers: {
             ...noStore,
             "content-type": "application/json",
-            "retry-after": String(rate.retryAfter),
+            "retry-after": String(retryAfter),
           },
         },
       );

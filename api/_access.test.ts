@@ -30,6 +30,52 @@ describe("access session", () => {
 
   afterEach(() => {
     vi.unstubAllEnvs();
+    vi.unstubAllGlobals();
+  });
+
+  it("accepts a four-digit PIN with a leading zero and enforces the shared limit", async () => {
+    vi.stubEnv("APP_ACCESS_CODE", "0427");
+    vi.stubEnv("UPSTASH_REDIS_REST_URL", "https://redis.test");
+    vi.stubEnv("UPSTASH_REDIS_REST_TOKEN", "test-token");
+    const redisFetch = vi
+      .fn()
+      .mockResolvedValueOnce(Response.json({ result: 0 }))
+      .mockResolvedValueOnce(Response.json({ result: 120 }));
+    vi.stubGlobal("fetch", redisFetch);
+    const login = (ip: string) =>
+      handler.fetch(
+        makeRequest({
+          method: "POST",
+          body: { accessCode: "0427" },
+          ip,
+          origin: "https://example.test",
+        }),
+      );
+    expect((await login("198.51.100.61")).headers.get("set-cookie")).toContain(
+      "openlabs_access=",
+    );
+    const limited = await login("198.51.100.62");
+    expect(limited.status).toBe(429);
+    expect(limited.headers.get("retry-after")).toBe("120");
+    expect(limited.headers.has("set-cookie")).toBe(false);
+    expect(redisFetch.mock.calls[0][1].body).toBe(
+      redisFetch.mock.calls[1][1].body,
+    );
+  });
+
+  it("rejects a PIN login if shared attempt tracking is unavailable", async () => {
+    vi.stubEnv("APP_ACCESS_CODE", "0427");
+    vi.stubEnv("UPSTASH_REDIS_REST_URL", "");
+    const response = await handler.fetch(
+      makeRequest({
+        method: "POST",
+        body: { accessCode: "0427" },
+        ip: "198.51.100.63",
+        origin: "https://example.test",
+      }),
+    );
+    expect(response.status).toBe(503);
+    expect(response.headers.has("set-cookie")).toBe(false);
   });
 
   it("issues an HttpOnly session after validating the access code", async () => {

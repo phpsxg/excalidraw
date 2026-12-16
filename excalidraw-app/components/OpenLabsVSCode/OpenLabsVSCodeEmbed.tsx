@@ -13,6 +13,7 @@ import type {
 
 import {
   OPENLABS_SANDBOX_STATUS_CHANGED_EVENT,
+  OPENLABS_ACCESS_UNLOCKED_EVENT,
   OPENLABS_SANDBOX_STOPPED_EVENT,
 } from "../OpenLabsSandboxEvents";
 
@@ -244,6 +245,15 @@ export const OpenLabsVSCodeEmbed = ({
   }, [attempt]);
 
   const retry = useCallback(() => setAttempt((value) => value + 1), []);
+  useEffect(() => {
+    if (state.status !== "locked") {
+      return;
+    }
+    const view = hostRef.current?.ownerDocument.defaultView;
+    view?.addEventListener(OPENLABS_ACCESS_UNLOCKED_EVENT, retry);
+    return () =>
+      view?.removeEventListener(OPENLABS_ACCESS_UNLOCKED_EVENT, retry);
+  }, [state.status, retry]);
   const unlock = useCallback(
     async (event: FormEvent<HTMLFormElement>) => {
       event.preventDefault();
@@ -262,6 +272,8 @@ export const OpenLabsVSCodeEmbed = ({
           return;
         }
         setAccessCode("");
+        const view = hostRef.current?.ownerDocument.defaultView;
+        view?.dispatchEvent(new view.Event(OPENLABS_ACCESS_UNLOCKED_EVENT));
         setAttempt((value) => value + 1);
       } catch (error) {
         setState({

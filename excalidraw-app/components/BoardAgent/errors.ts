@@ -9,7 +9,6 @@ export function chatErrorMessage(
 ) {
   if (data.code === "CHAT_NOT_CONFIGURED") {
     const allowed = [
-      "CHAT_PASSWORD",
       "CHAT_API_URL",
       "CHAT_API_KEY",
       "CHAT_MODEL",

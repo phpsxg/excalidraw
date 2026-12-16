@@ -242,18 +242,6 @@
       border-radius: 50%;
     }
   }
-  .ba-password {
-    padding: 11px 12px;
-    border: 1px solid var(--ba-line);
-    border-radius: 10px;
-    background: var(--ba-subtle);
-    input {
-      padding: 7px 9px;
-    }
-    small {
-      margin-top: 6px;
-    }
-  }
   .board-messages {
     max-height: 260px;
     min-height: 170px;
@@ -510,9 +498,6 @@
     }
     .ba-intro {
       padding-top: 2px;
-    }
-    .ba-password {
-      padding: 8px 10px;
     }
     &--collapsed {
       width: 205px;

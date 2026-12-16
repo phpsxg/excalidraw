@@ -1,5 +1,3 @@
-import { createHash, timingSafeEqual } from "node:crypto";
-
 import {
   hasAccessSession,
   consumeRateLimit,
@@ -160,8 +158,11 @@ export default {
     if (!hasAccessSession(request)) {
       return reply("Access required", 401);
     }
+    const origin = request.headers.get("origin");
+    if (origin && origin !== new URL(request.url).origin) {
+      return reply("Invalid origin", 403);
+    }
     const configuration = {
-      CHAT_PASSWORD: process.env.CHAT_PASSWORD ?? "",
       CHAT_API_URL: process.env.CHAT_API_URL?.trim() ?? "",
       CHAT_API_KEY: process.env.CHAT_API_KEY?.trim() ?? "",
       CHAT_MODEL: process.env.CHAT_MODEL?.trim() ?? "",
@@ -184,10 +185,6 @@ export default {
           invalidFields,
         ),
       );
-    const password = configuration.CHAT_PASSWORD;
-    if (missingFields.includes("CHAT_PASSWORD")) {
-      return configurationFailure();
-    }
     if (
       !consumeRateLimit(`chat:${getClientAddress(request)}`, {
         limit: 20,
@@ -208,15 +205,6 @@ export default {
       }
     } catch {
       return reply("Invalid JSON", 400);
-    }
-    if (
-      typeof body.password !== "string" ||
-      !timingSafeEqual(
-        createHash("sha256").update(body.password).digest(),
-        createHash("sha256").update(password).digest(),
-      )
-    ) {
-      return reply("Invalid chat password", 401);
     }
     if (
       body.boardId !== "main" ||
