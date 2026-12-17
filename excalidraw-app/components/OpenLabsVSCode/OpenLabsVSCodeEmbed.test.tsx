@@ -115,11 +115,18 @@ describe("OpenLabsVSCodeEmbed", () => {
 
     render(<OpenLabsVSCodeEmbed element={element} />);
 
-    expect(screen.getByRole("status")).toHaveTextContent(/preparing/i);
+    expect(screen.getByRole("status")).toHaveTextContent("VS Code");
+    expect(screen.getByRole("status")).toHaveTextContent("正在准备编辑器");
     expect(
       screen.queryByRole("link", { name: "新窗口打开" }),
     ).not.toBeInTheDocument();
     const iframe = await screen.findByTitle("OpenLabs VS Code");
+    expect(screen.getByRole("status")).toHaveTextContent("正在加载编辑器页面");
+    expect(iframe).toHaveAttribute("aria-busy", "true");
+    fireEvent.load(iframe);
+    expect(iframe).toHaveAttribute("aria-busy", "false");
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
+    expect(screen.getByText("VS Code")).toBeInTheDocument();
     const standalone = screen.getByRole("link", { name: "新窗口打开" });
     expect(standalone).toHaveAttribute(
       "href",

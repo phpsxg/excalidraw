@@ -63,12 +63,65 @@
 }
 
 .openlabs-vscode-embed__spinner {
-  width: 1.5rem;
-  height: 1.5rem;
+  width: 0.875rem;
+  height: 0.875rem;
   border: 2px solid currentColor;
   border-right-color: transparent;
   border-radius: 50%;
   animation: openlabs-vscode-spin 0.8s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .openlabs-vscode-embed__spinner {
+    animation: none;
+  }
+}
+
+.openlabs-vscode-embed__loading {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.55rem;
+  padding: 0.75rem;
+  text-align: center;
+  background: var(--color-surface-low);
+  color: var(--color-on-surface);
+  font: 14px/1.4 system-ui, sans-serif;
+
+  strong {
+    font-size: 1.15rem;
+  }
+}
+
+.openlabs-vscode-embed__code-mark {
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  border-radius: 0.65rem;
+  background: #1769aa;
+  color: #fff;
+  font: 700 18px/1 monospace;
+}
+
+.openlabs-vscode-embed__loading-detail {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.openlabs-vscode-embed,
+.openlabs-vscode-embed__preview {
+  position: relative;
+}
+
+.openlabs-vscode-embed__preview {
+  flex: 1;
+  min-height: 0;
 }
 
 @keyframes openlabs-vscode-spin {
@@ -83,10 +136,14 @@
   overflow: hidden;
 
   .openlabs-vscode-embed__iframe {
-    flex: 1;
-    min-height: 0;
-    height: calc(100% - 24px);
+    display: block;
   }
+}
+
+.openlabs-vscode-embed__title {
+  margin-inline-end: auto;
+  color: var(--color-on-surface);
+  white-space: nowrap;
 }
 
 .openlabs-vscode-embed__toolbar {

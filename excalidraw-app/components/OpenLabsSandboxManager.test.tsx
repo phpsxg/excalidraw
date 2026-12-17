@@ -89,6 +89,7 @@ describe("OpenLabsSandboxManager", () => {
     );
     expect(stoppedEvent).toHaveBeenCalledOnce();
     expect(onManualStop).toHaveBeenCalledOnce();
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
 
     window.removeEventListener(OPENLABS_SANDBOX_STOPPED_EVENT, stoppedEvent);
     rendered.unmount();
@@ -141,6 +142,7 @@ it("does not signal stopped for an asynchronous stopping result", async () => {
   stopped = true;
   fireEvent.focus(window);
   await waitFor(() => expect(onManualStop).toHaveBeenCalledOnce());
+  expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   window.removeEventListener(OPENLABS_SANDBOX_STOPPED_EVENT, event);
 });
 
@@ -186,7 +188,8 @@ it("reconciles a rate limited stop with fresh stopped status and sends only one 
   const confirm = screen.getByRole("button", { name: /confirm stop/i });
   fireEvent.click(confirm);
   fireEvent.click(confirm);
-  await screen.findByText("Stopped");
+  await screen.findByRole("button", { name: /sandbox 0\/1/i });
+  expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   // Refresh discovered the already stopped server without issuing another stop.
   expect(
     fetch.mock.calls.filter(([u]) => u === "/api/sandbox/stop"),
@@ -214,7 +217,7 @@ it("ignores a pre-stop status request that resolves after stop", async () => {
   fireEvent.click(await screen.findByRole("button", { name: /sandbox 1\/1/i }));
   fireEvent.click(screen.getByRole("button", { name: /stop sandbox/i }));
   fireEvent.click(screen.getByRole("button", { name: /confirm stop/i }));
-  await screen.findByText("Stopped");
+  await screen.findByRole("button", { name: /sandbox 0\/1/i });
   await act(async () => {
     release(response({ state: "started", activeCount: 1 }));
   });

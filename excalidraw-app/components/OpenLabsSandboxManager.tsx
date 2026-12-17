@@ -50,6 +50,13 @@ export const OpenLabsSandboxManager = ({
   const [locked, setLocked] = useState(false);
   const [error, setError] = useState("");
 
+  const finishManualStop = useCallback(() => {
+    awaitingManualStop.current = false;
+    setConfirmStop(false);
+    setOpen(false);
+    onManualStop?.();
+  }, [onManualStop]);
+
   const refresh = useCallback((): Promise<SandboxStatus | null> => {
     if (refreshTask.current) {
       return refreshTask.current;
@@ -94,8 +101,7 @@ export const OpenLabsSandboxManager = ({
           next.activeCount === 0 &&
           next.state !== "stopping"
         ) {
-          awaitingManualStop.current = false;
-          onManualStop?.();
+          finishManualStop();
         }
         if (wasActive && next.activeCount === 0 && next.state !== "stopping") {
           rootRef.current?.ownerDocument.defaultView?.dispatchEvent(
@@ -127,7 +133,7 @@ export const OpenLabsSandboxManager = ({
       }
     });
     return task;
-  }, [onManualStop]);
+  }, [finishManualStop]);
 
   useEffect(() => {
     void refresh();
@@ -197,7 +203,7 @@ export const OpenLabsSandboxManager = ({
         const fresh = await refresh();
         setConfirmStop(false);
         if (fresh?.activeCount === 0) {
-          onManualStop?.();
+          finishManualStop();
           return;
         }
         const seconds = response.headers.get("retry-after");
@@ -229,7 +235,7 @@ export const OpenLabsSandboxManager = ({
         ownerWindow.dispatchEvent(
           new ownerWindow.Event(OPENLABS_SANDBOX_STOPPED_EVENT),
         );
-        onManualStop?.();
+        finishManualStop();
       }
     } catch (requestError) {
       setError(

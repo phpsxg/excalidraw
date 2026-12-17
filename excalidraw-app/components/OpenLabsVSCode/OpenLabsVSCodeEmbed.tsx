@@ -43,6 +43,19 @@ const readErrorMessage = async (response: Response) => {
   return DEFAULT_ERROR;
 };
 
+const EditorLoading = ({ message }: { message: string }) => (
+  <div role="status" className="openlabs-vscode-embed__loading">
+    <span className="openlabs-vscode-embed__code-mark" aria-hidden="true">
+      {"</>"}
+    </span>
+    <strong>VS Code</strong>
+    <span className="openlabs-vscode-embed__loading-detail">
+      <span className="openlabs-vscode-embed__spinner" aria-hidden="true" />
+      {message}
+    </span>
+  </div>
+);
+
 const PreviewFrame = ({
   elementId,
   url,
@@ -62,17 +75,20 @@ const PreviewFrame = ({
   }, [onFailure]);
 
   return (
-    <iframe
-      ref={frameRef}
-      onLoad={() => setPageLoaded(true)}
-      aria-busy={!pageLoaded}
-      className="openlabs-vscode-embed__iframe"
-      data-element-id={elementId}
-      src={url}
-      title="OpenLabs VS Code"
-      allow="clipboard-read; clipboard-write"
-      sandbox="allow-downloads allow-forms allow-modals allow-popups allow-same-origin allow-scripts"
-    />
+    <div className="openlabs-vscode-embed__preview">
+      <iframe
+        ref={frameRef}
+        onLoad={() => setPageLoaded(true)}
+        aria-busy={!pageLoaded}
+        className="openlabs-vscode-embed__iframe"
+        data-element-id={elementId}
+        src={url}
+        title="OpenLabs VS Code"
+        allow="clipboard-read; clipboard-write"
+        sandbox="allow-downloads allow-forms allow-modals allow-popups allow-same-origin allow-scripts"
+      />
+      {!pageLoaded && <EditorLoading message="正在加载编辑器页面…" />}
+    </div>
   );
 };
 
@@ -301,6 +317,7 @@ export const OpenLabsVSCodeEmbed = ({
         ref={hostRef}
       >
         <div className="openlabs-vscode-embed__toolbar">
+          <strong className="openlabs-vscode-embed__title">VS Code</strong>
           <button type="button" onClick={retry}>
             重新连接刷新地址
           </button>
@@ -353,10 +370,7 @@ export const OpenLabsVSCodeEmbed = ({
       ref={hostRef}
     >
       {state.status === "loading" ? (
-        <div role="status" className="openlabs-vscode-embed__status">
-          <span className="openlabs-vscode-embed__spinner" aria-hidden="true" />
-          <span>Preparing OpenLabs VS Code…</span>
-        </div>
+        <EditorLoading message="正在准备编辑器…" />
       ) : state.status === "locked" ? (
         <form
           className="openlabs-vscode-embed__access"
