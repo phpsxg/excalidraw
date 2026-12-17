@@ -328,6 +328,11 @@ export const createOpenLabsClient = ({
     if (!refreshOnly) {
       assertForegroundExecSucceeded(await execute(INSTALL_COMMAND, 45));
       assertBackgroundExecStarted(await execute(START_COMMAND, 10, true));
+      const readiness = await execute(
+        "for attempt in $(seq 1 12); do if curl --noproxy '*' -fsS --max-time 1 http://127.0.0.1:8080/healthz >/dev/null 2>&1; then exit 0; fi; sleep 1; done; exit 1",
+        27,
+      );
+      assertForegroundExecSucceeded(readiness);
     }
 
     const preview = await request("/sandbox/preview", {

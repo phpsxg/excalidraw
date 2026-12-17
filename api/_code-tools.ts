@@ -183,15 +183,25 @@ def safe(relative):
 `;
 const cpu = `
 def sample():
- cg=pathlib.Path('/sys/fs/cgroup')
+ mount=pathlib.Path('/sys/fs/cgroup')
+ cg=mount
  # Resolve the current process cgroup rather than measuring host load.
  for line in pathlib.Path('/proc/self/cgroup').read_text().splitlines():
   if line.startswith('0::'):
    sub=line.split('::',1)[1].lstrip('/')
-   if (cg/sub/'cpu.stat').exists(): cg=cg/sub
- quota,period=(cg/'cpu.max').read_text().split()
- if quota=='max': raise RuntimeError('no CPU quota')
- capacity=int(quota)/int(period)
+   cg=(mount/sub).resolve()
+   break
+ if not cg.is_relative_to(mount) or not (cg/'cpu.stat').is_file(): raise RuntimeError('metrics')
+ # Unlimited quota still has a CPU affinity limit. Finite ancestor quotas
+ # can further constrain the capacity available to this cgroup.
+ capacity=len(os.sched_getaffinity(0))
+ for group in (cg,*cg.parents):
+  if not group.is_relative_to(mount): break
+  limit=group/'cpu.max'
+  if limit.is_file():
+   quota,period=limit.read_text().split()
+   if quota!='max': capacity=min(capacity,int(quota)/int(period))
+ if capacity<=0: raise RuntimeError('metrics')
  def usage(): return int(dict(x.split() for x in (cg/'cpu.stat').read_text().splitlines())['usage_usec'])
  start=usage(); before=time.monotonic(); time.sleep(0.25)
  utilization=(usage()-start)/((time.monotonic()-before)*1000000*capacity)

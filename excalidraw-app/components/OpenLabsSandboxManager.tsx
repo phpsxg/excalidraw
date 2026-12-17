@@ -28,10 +28,15 @@ const readMessage = async (response: Response) => {
   return "Sandbox request failed. Please try again.";
 };
 
-export const OpenLabsSandboxManager = () => {
+export const OpenLabsSandboxManager = ({
+  onManualStop,
+}: {
+  onManualStop?: () => void;
+}) => {
   const rootRef = useRef<HTMLDivElement>(null);
   const panelRef = useRef<HTMLElement>(null);
   const stopLock = useRef(false);
+  const awaitingManualStop = useRef(false);
   const generation = useRef(0);
   const previousActiveCount = useRef<number | null>(null);
   const refreshTask = useRef<Promise<SandboxStatus | null> | null>(null);
@@ -84,6 +89,14 @@ export const OpenLabsSandboxManager = () => {
         setStatus(next);
         const wasActive = previousActiveCount.current === 1;
         previousActiveCount.current = next.activeCount;
+        if (
+          awaitingManualStop.current &&
+          next.activeCount === 0 &&
+          next.state !== "stopping"
+        ) {
+          awaitingManualStop.current = false;
+          onManualStop?.();
+        }
         if (wasActive && next.activeCount === 0 && next.state !== "stopping") {
           rootRef.current?.ownerDocument.defaultView?.dispatchEvent(
             new rootRef.current!.ownerDocument.defaultView!.Event(
@@ -114,7 +127,7 @@ export const OpenLabsSandboxManager = () => {
       }
     });
     return task;
-  }, []);
+  }, [onManualStop]);
 
   useEffect(() => {
     void refresh();
@@ -122,14 +135,19 @@ export const OpenLabsSandboxManager = () => {
 
   useEffect(() => {
     const ownerWindow = rootRef.current?.ownerDocument.defaultView;
-    if (!open || !ownerWindow) {
+    if ((!open && status?.state !== "stopping") || !ownerWindow) {
       return;
     }
-    const interval = ownerWindow.setInterval(() => void refresh(), 60_000);
+    const interval = ownerWindow.setInterval(
+      () => void refresh(),
+      status?.state === "stopping" && awaitingManualStop.current
+        ? 5_000
+        : 60_000,
+    );
     return () => {
       ownerWindow.clearInterval(interval);
     };
-  }, [open, refresh]);
+  }, [open, refresh, status?.state]);
 
   useEffect(() => {
     const ownerWindow = rootRef.current?.ownerDocument.defaultView;
@@ -179,6 +197,7 @@ export const OpenLabsSandboxManager = () => {
         const fresh = await refresh();
         setConfirmStop(false);
         if (fresh?.activeCount === 0) {
+          onManualStop?.();
           return;
         }
         const seconds = response.headers.get("retry-after");
@@ -192,6 +211,7 @@ export const OpenLabsSandboxManager = () => {
         throw new Error(await readMessage(response));
       }
       const result = (await response.json()) as Partial<SandboxStatus>;
+      awaitingManualStop.current = result.state === "stopping";
       if (result.activeCount === 0 || result.activeCount === 1) {
         previousActiveCount.current = result.activeCount;
         setStatus({
@@ -209,6 +229,7 @@ export const OpenLabsSandboxManager = () => {
         ownerWindow.dispatchEvent(
           new ownerWindow.Event(OPENLABS_SANDBOX_STOPPED_EVENT),
         );
+        onManualStop?.();
       }
     } catch (requestError) {
       setError(

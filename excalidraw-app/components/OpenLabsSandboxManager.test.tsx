@@ -62,7 +62,10 @@ describe("OpenLabsSandboxManager", () => {
     const stoppedEvent = vi.fn();
     window.addEventListener(OPENLABS_SANDBOX_STOPPED_EVENT, stoppedEvent);
 
-    const rendered = render(<OpenLabsSandboxManager />);
+    const onManualStop = vi.fn();
+    const rendered = render(
+      <OpenLabsSandboxManager onManualStop={onManualStop} />,
+    );
 
     expect(
       await screen.findByRole("button", { name: /sandbox 1\/1/i }),
@@ -85,6 +88,7 @@ describe("OpenLabsSandboxManager", () => {
       expect.objectContaining({ method: "POST" }),
     );
     expect(stoppedEvent).toHaveBeenCalledOnce();
+    expect(onManualStop).toHaveBeenCalledOnce();
 
     window.removeEventListener(OPENLABS_SANDBOX_STOPPED_EVENT, stoppedEvent);
     rendered.unmount();
@@ -111,24 +115,32 @@ it("portals outside the toolbar and dismisses on Escape and outside press", asyn
   expect(screen.queryByRole("dialog")).toBeNull();
 });
 it("does not signal stopped for an asynchronous stopping result", async () => {
+  let stopped = false;
   vi.stubGlobal(
     "fetch",
     vi.fn(async (url) =>
       response(
         url === "/api/sandbox/stop"
           ? { state: "stopping", activeCount: 1 }
+          : stopped
+          ? { state: "stopped", activeCount: 0 }
           : { state: "started", activeCount: 1 },
       ),
     ),
   );
   const event = vi.fn();
   window.addEventListener(OPENLABS_SANDBOX_STOPPED_EVENT, event);
-  render(<OpenLabsSandboxManager />);
+  const onManualStop = vi.fn();
+  render(<OpenLabsSandboxManager onManualStop={onManualStop} />);
   fireEvent.click(await screen.findByRole("button", { name: /sandbox 1\/1/i }));
   fireEvent.click(screen.getByRole("button", { name: /stop sandbox/i }));
   fireEvent.click(screen.getByRole("button", { name: /confirm stop/i }));
   await screen.findByText("Stopping");
   expect(event).not.toHaveBeenCalled();
+  expect(onManualStop).not.toHaveBeenCalled();
+  stopped = true;
+  fireEvent.focus(window);
+  await waitFor(() => expect(onManualStop).toHaveBeenCalledOnce());
   window.removeEventListener(OPENLABS_SANDBOX_STOPPED_EVENT, event);
 });
 

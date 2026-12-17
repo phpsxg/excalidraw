@@ -47,6 +47,49 @@ it("keeps HTTP failures distinct without leaking upstream bodies", async () => {
 });
 
 afterEach(() => vi.unstubAllGlobals());
+
+it("samples cgroup CPU when cpu.max has no quota", async () => {
+  const { execFileSync } = await import("node:child_process");
+  const { mkdtempSync, writeFileSync, rmSync } = await import("node:fs");
+  const { tmpdir } = await import("node:os");
+  const { join } = await import("node:path");
+  const dir = mkdtempSync(join(tmpdir(), "openlabs-cpu-")).replaceAll(
+    "\\",
+    "/",
+  );
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (_url, init) => {
+      const { command } = JSON.parse(init.body);
+      const source = Buffer.from(
+        command.match(/'([A-Za-z0-9+/=]+)'/)[1],
+        "base64",
+      )
+        .toString()
+        .replace("/tmp/openlabs-workspace", dir)
+        .replace("/sys/fs/cgroup", dir)
+        .replace("/proc/self/cgroup", `${dir}/membership`);
+      const result = execFileSync(
+        "python",
+        ["-c", `import os; os.sched_getaffinity=lambda pid: {0,1}\n${source}`],
+        { encoding: "utf8" },
+      );
+      return Response.json({ exitCode: 0, result });
+    }),
+  );
+  try {
+    writeFileSync(join(dir, "membership"), "0::/\n");
+    writeFileSync(join(dir, "cpu.max"), "max 100000\n");
+    writeFileSync(join(dir, "cpu.stat"), "usage_usec 1000\n");
+    await expect(executeCodeTool("machine_status", {})).resolves.toEqual({
+      available: true,
+      cpuPercent: 0,
+      busy: false,
+    });
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
 it("rejects traversal before contacting the sandbox", async () => {
   const request = vi.fn();
   vi.stubGlobal("fetch", request);

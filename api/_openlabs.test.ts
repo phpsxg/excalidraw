@@ -12,6 +12,7 @@ const startedResponses = () => [
   jsonResponse({ sandbox: { state: "started" } }),
   jsonResponse({ exitCode: 0, result: "installed" }),
   jsonResponse({ pid: 41, logPath: "/tmp/code-server.log" }),
+  jsonResponse({ exitCode: 0 }),
   jsonResponse({
     url: "https://preview.example.test/session",
     expiresAt: "2026-12-02T12:00:00.000Z",
@@ -103,7 +104,7 @@ describe("createOpenLabsClient", () => {
   it("refreshes a preview without reinstalling or starting the editor", async () => {
     const fetchImpl = createFetch([
       startedResponses()[0],
-      startedResponses()[3],
+      startedResponses()[4],
     ]);
     await createOpenLabsClient({ token: "secret", fetchImpl }).prepareVSCode(
       undefined,
@@ -182,7 +183,7 @@ describe("createOpenLabsClient", () => {
       fetchImpl,
     }).prepareVSCode();
 
-    expect(fetchImpl).toHaveBeenCalledTimes(4);
+    expect(fetchImpl).toHaveBeenCalledTimes(5);
     for (const [url, init] of fetchImpl.mock.calls) {
       expect(String(url)).toMatch(
         /^https:\/\/openlabs\.live\/api\/builder-sandbox\/v1\/sandbox/,
@@ -191,14 +192,14 @@ describe("createOpenLabsClient", () => {
         "Bearer secret-token",
       );
     }
-    expect(JSON.parse(String(fetchImpl.mock.calls[3][1]?.body))).toEqual({
+    expect(JSON.parse(String(fetchImpl.mock.calls[4][1]?.body))).toEqual({
       port: 8080,
     });
   });
 
   it("overrides a stale code-server folder with the writable workspace", async () => {
     const responses = startedResponses();
-    responses[3] = jsonResponse({
+    responses[4] = jsonResponse({
       url: "https://preview.example.test/session?folder=%2Fhome&token=preview",
       expiresAt: "2026-12-02T12:00:00.000Z",
     });
@@ -211,6 +212,21 @@ describe("createOpenLabsClient", () => {
     const url = new URL(preview.url);
     expect(url.searchParams.get("folder")).toBe("/tmp/openlabs-workspace");
     expect(url.searchParams.get("token")).toBe("preview");
+  });
+
+  it("does not issue a preview while editor health checks fail", async () => {
+    const responses = startedResponses();
+    responses[3] = jsonResponse({ exitCode: 1 });
+    const fetchImpl = createFetch(responses);
+    await expect(
+      createOpenLabsClient({
+        token: "secret-token",
+        fetchImpl,
+      }).prepareVSCode(),
+    ).rejects.toMatchObject({ code: "SETUP_FAILED" });
+    expect(
+      fetchImpl.mock.calls.some(([url]) => String(url).endsWith("/preview")),
+    ).toBe(false);
   });
 
   it.each([
@@ -239,6 +255,7 @@ describe("createOpenLabsClient", () => {
       jsonResponse({ sandbox: { state: "started" } }),
       jsonResponse({ exitCode: 0, result: "installed" }),
       jsonResponse({ pid: 42 }),
+      jsonResponse({ exitCode: 0 }),
       jsonResponse({
         url: "https://preview.example.test/session",
         expiresAt: "2026-12-02T12:00:00.000Z",
@@ -362,7 +379,7 @@ describe("createOpenLabsClient", () => {
     ]);
 
     expect(first).toEqual(second);
-    expect(fetchImpl).toHaveBeenCalledTimes(4);
+    expect(fetchImpl).toHaveBeenCalledTimes(5);
   });
 
   it("rejects malformed foreground and background exec responses", async () => {

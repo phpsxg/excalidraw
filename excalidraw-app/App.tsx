@@ -387,6 +387,25 @@ const initializeScene = async (opts: {
 
 const ExcalidrawWrapper = () => {
   const excalidrawAPI = useExcalidrawAPI();
+  const removeStoppedSandboxEditors = useCallback(() => {
+    if (!excalidrawAPI) {
+      return;
+    }
+    const elements = excalidrawAPI.getSceneElementsIncludingDeleted();
+    const updated = elements.map((element) =>
+      !element.isDeleted &&
+      element.type === "embeddable" &&
+      isOpenLabsVSCodeElement(element)
+        ? newElementWith(element, { isDeleted: true })
+        : element,
+    );
+    if (updated.some((element, index) => element !== elements[index])) {
+      excalidrawAPI.updateScene({
+        elements: updated,
+        captureUpdate: CaptureUpdateAction.IMMEDIATELY,
+      });
+    }
+  }, [excalidrawAPI]);
   const [boardReady, setBoardReady] = useState(false);
 
   const [errorMessage, setErrorMessage] = useState("");
@@ -1032,7 +1051,9 @@ const ExcalidrawWrapper = () => {
         renderTopRightUI={(isMobile) => {
           return (
             <div className="excalidraw-ui-top-right">
-              <OpenLabsSandboxManager />
+              <OpenLabsSandboxManager
+                onManualStop={removeStoppedSandboxEditors}
+              />
               <AppThemeToggle theme={editorTheme} onChange={setAppTheme} />
               {!isMobile && collabAPI && isCollabAvailable && (
                 <>
