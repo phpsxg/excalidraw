@@ -33,34 +33,43 @@ describe("access session", () => {
     vi.unstubAllGlobals();
   });
 
-  it("accepts a four-digit PIN with a leading zero and enforces the shared limit", async () => {
+  it("keeps successful PIN logins out of both attempt budgets", async () => {
     vi.stubEnv("APP_ACCESS_CODE", "0427");
     vi.stubEnv("UPSTASH_REDIS_REST_URL", "https://redis.test");
     vi.stubEnv("UPSTASH_REDIS_REST_TOKEN", "test-token");
-    const redisFetch = vi
-      .fn()
-      .mockResolvedValueOnce(Response.json({ result: 0 }))
-      .mockResolvedValueOnce(Response.json({ result: 120 }));
+    let failures = 9;
+    const redisFetch = vi.fn((_url: string, init: RequestInit) => {
+      const [, , , key, increment] = JSON.parse(String(init.body));
+      expect(key).toBe("lesson2:access:pin-failures");
+      if (failures >= 10) {
+        return Response.json({ result: 120 });
+      }
+      failures += Number(increment);
+      return Response.json({ result: 0 });
+    });
     vi.stubGlobal("fetch", redisFetch);
-    const login = (ip: string) =>
+    const login = (ip: string, accessCode = "0427") =>
       handler.fetch(
         makeRequest({
           method: "POST",
-          body: { accessCode: "0427" },
+          body: { accessCode },
           ip,
           origin: "https://example.test",
         }),
       );
-    expect((await login("198.51.100.61")).headers.get("set-cookie")).toContain(
-      "openlabs_access=",
+    const successful = await Promise.all(
+      Array.from({ length: 12 }, () => login("198.51.100.61")),
     );
+    for (const result of successful) {
+      expect(result.status).toBe(200);
+      expect(result.headers.get("set-cookie")).toContain("openlabs_access=");
+    }
+    expect(failures).toBe(9);
+    expect((await login("198.51.100.61", "9999")).status).toBe(401);
     const limited = await login("198.51.100.62");
     expect(limited.status).toBe(429);
     expect(limited.headers.get("retry-after")).toBe("120");
     expect(limited.headers.has("set-cookie")).toBe(false);
-    expect(redisFetch.mock.calls[0][1].body).toBe(
-      redisFetch.mock.calls[1][1].body,
-    );
   });
 
   it("rejects a PIN login if shared attempt tracking is unavailable", async () => {
